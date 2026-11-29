@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { CatastroModule } from './catastro/catastro.module';
 import { TributarioModule } from './tributario/tributario.module';
+import { UsuariosModule } from './usuarios/usuarios.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { TributarioModule } from './tributario/tributario.module';
       synchronize: true, // Útil para desarrollo (crea las tablas automáticamente)
     }),
     AuthModule,
+    UsuariosModule,
     CatastroModule,
     TributarioModule,
   ],

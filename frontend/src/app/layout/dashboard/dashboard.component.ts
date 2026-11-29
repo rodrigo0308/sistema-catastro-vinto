@@ -48,6 +48,15 @@ export class DashboardComponent implements OnInit {
     this.usuario = this.authService.usuario;
   }
 
+  /**
+   * La gestión de cuentas es exclusiva del administrador. Se acepta el alias
+   * histórico 'ADMIN' además de 'ADMINISTRADOR'.
+   */
+  get esAdministrador(): boolean {
+    const rol = this.usuario?.rol ?? '';
+    return rol === 'ADMINISTRADOR' || rol === 'ADMIN';
+  }
+
   ngOnInit(): void {
     this.cargarAlertas();
   }

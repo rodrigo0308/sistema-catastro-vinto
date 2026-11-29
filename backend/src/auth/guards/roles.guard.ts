@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
-import { Rol } from '../../common/roles';
+import { Rol, normalizarRol } from '../../common/roles';
 
 interface UsuarioAutenticado {
   id: string;
@@ -35,7 +35,13 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException('No se pudo identificar al usuario autenticado');
     }
 
-    if (!rolesRequeridos.includes(usuario.rol as Rol)) {
+    // El alias histórico 'ADMIN' se considera ADMINISTRADOR.
+    const rolUsuario = normalizarRol(usuario.rol);
+    const autorizado = rolesRequeridos.some(
+      (rol) => normalizarRol(rol) === rolUsuario,
+    );
+
+    if (!autorizado) {
       throw new ForbiddenException(
         `Acceso denegado. Se requiere uno de los roles: ${rolesRequeridos.join(', ')}`,
       );

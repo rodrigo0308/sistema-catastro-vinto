@@ -1,0 +1,227 @@
+<div class="cuentas-container">
+    <div class="header">
+        <div>
+            <h3>Gestión de Cuentas</h3>
+            <p>Altas, roles y suspensiones de los encargados del sistema — acceso exclusivo del administrador</p>
+        </div>
+        <button type="button" class="btn-nuevo" (click)="nuevaCuenta()">+ Añadir Nuevo Encargado / Administrador</button>
+    </div>
+
+    <div class="alerta-exito" *ngIf="mensajeExito">
+        <strong>{{ mensajeExito }}</strong>
+        <button type="button" class="btn-cerrar-alerta" (click)="mensajeExito = ''">&times;</button>
+    </div>
+
+    <div class="error-msg" *ngIf="error">{{ error }}</div>
+
+    <div class="resumen-cuentas">
+        <div class="resumen-item">
+            <span class="resumen-numero">{{ cuentas.length }}</span>
+            <span class="resumen-etiqueta">Cuentas registradas</span>
+        </div>
+        <div class="resumen-item activo">
+            <span class="resumen-numero">{{ totalActivas }}</span>
+            <span class="resumen-etiqueta">Activas</span>
+        </div>
+        <div class="resumen-item inactivo">
+            <span class="resumen-numero">{{ totalInactivas }}</span>
+            <span class="resumen-etiqueta">Suspendidas</span>
+        </div>
+    </div>
+
+    <div class="barra-busqueda">
+        <input type="text" class="input-busqueda" [(ngModel)]="busqueda" name="busqueda-cuentas"
+            placeholder="Buscar por usuario, nombre o rol..." autocomplete="off" aria-label="Buscar cuenta">
+
+        <button type="button" class="btn-limpiar" *ngIf="busqueda" (click)="busqueda = ''">Limpiar</button>
+    </div>
+
+    <div class="tabla-contenedor">
+        <table class="tabla-cuentas">
+            <thead>
+                <tr>
+                    <th>Funcionario</th>
+                    <th>Rol asignado</th>
+                    <th>Estado</th>
+                    <th>Creada</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let cuenta of cuentasFiltradas" [class.fila-inactiva]="!cuenta.estaActivo">
+                    <td>
+                        <strong>{{ cuenta.nombreUsuario }}</strong>
+                        <small *ngIf="cuenta.nombreCompleto">{{ cuenta.nombreCompleto }}</small>
+                        <small class="cuenta-propia" *ngIf="esCuentaPropia(cuenta)">Tu cuenta</small>
+                    </td>
+                    <td>
+                        <span class="rol-chip" [ngClass]="'rol-' + cuenta.rol.toLowerCase()">
+                            {{ etiquetaRol(cuenta.rol) }}
+                        </span>
+                        <small>{{ detalleRol(cuenta.rol) }}</small>
+                    </td>
+                    <td>
+                        <span class="badge-estado" [class.activo]="cuenta.estaActivo" [class.suspendido]="!cuenta.estaActivo">
+                            <span class="punto"></span>
+                            {{ cuenta.estaActivo ? 'Activo' : 'Inactivo' }}
+                        </span>
+                    </td>
+                    <td>{{ formatearFecha(cuenta.fechaCreacion) }}</td>
+                    <td class="acciones">
+                        <button type="button" class="btn-accion btn-editar" (click)="editar(cuenta)">Editar</button>
+                        <button type="button" class="btn-accion btn-password" (click)="abrirResetPassword(cuenta)">Contraseña</button>
+                        <button type="button" class="btn-accion" [class.btn-suspender]="cuenta.estaActivo"
+                            [class.btn-activar]="!cuenta.estaActivo" [disabled]="esCuentaPropia(cuenta)"
+                            [title]="esCuentaPropia(cuenta) ? 'No puede suspender su propia cuenta' : ''"
+                            (click)="solicitarCambioEstado(cuenta)">
+                            {{ cuenta.estaActivo ? 'Suspender' : 'Activar' }}
+                        </button>
+                    </td>
+                </tr>
+
+                <tr *ngIf="!cargando && cuentasFiltradas.length === 0">
+                    <td colspan="5" class="sin-datos">
+                        {{ cuentas.length === 0
+                            ? 'Todavía no hay cuentas registradas.'
+                            : 'No se encontraron cuentas con ese criterio.' }}
+                    </td>
+                </tr>
+
+                <tr *ngIf="cargando">
+                    <td colspan="5" class="sin-datos">Cargando cuentas...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Modal de alta / edición -->
+    <div class="modal-backdrop" *ngIf="modalAbierto" (click)="cerrarModal()">
+        <div class="modal" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <div>
+                    <h4>{{ editandoId ? 'Editar Cuenta' : 'Añadir Nuevo Encargado / Administrador' }}</h4>
+                    <small>{{ editandoId ? 'Actualice los datos y el rol del funcionario' : 'Cree las credenciales de acceso al sistema' }}</small>
+                </div>
+                <button type="button" class="btn-cerrar-modal" (click)="cerrarModal()">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="cuenta-usuario">Nombre de Usuario</label>
+                        <input id="cuenta-usuario" type="text" class="form-control"
+                            [(ngModel)]="formulario.nombreUsuario" placeholder="Ej: jperez" autocomplete="off">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cuenta-nombre">Nombre Completo</label>
+                        <input id="cuenta-nombre" type="text" class="form-control"
+                            [(ngModel)]="formulario.nombreCompleto" placeholder="Ej: Juan Pérez Mamani" autocomplete="off">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cuenta-rol">Rol</label>
+                        <select id="cuenta-rol" class="form-control" [(ngModel)]="formulario.rol">
+                            <option *ngFor="let rol of roles" [value]="rol.valor">{{ rol.etiqueta }}</option>
+                        </select>
+                        <small class="help-text">{{ detalleRol(formulario.rol) }}</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cuenta-password">
+                            {{ editandoId ? 'Nueva contraseña (opcional)' : 'Contraseña inicial' }}
+                        </label>
+                        <input id="cuenta-password" type="password" class="form-control"
+                            [(ngModel)]="formulario.contrasena" autocomplete="new-password"
+                            [placeholder]="editandoId ? 'Dejar vacío para conservarla' : 'Mínimo 6 caracteres'">
+                    </div>
+
+                    <div class="form-group checkbox-group">
+                        <label>
+                            <input type="checkbox" [(ngModel)]="formulario.estaActivo">
+                            Cuenta activa (puede iniciar sesión)
+                        </label>
+                        <small class="help-text">Las cuentas suspendidas se conservan para auditoría.</small>
+                    </div>
+                </div>
+
+                <div class="error-modal" *ngIf="errorFormulario">{{ errorFormulario }}</div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-secundario" (click)="cerrarModal()">Cancelar</button>
+                <button type="button" class="btn-modal-primario" (click)="guardar()" [disabled]="guardando">
+                    {{ guardando ? 'Guardando...' : (editandoId ? 'Guardar Cambios' : 'Crear Cuenta') }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de reseteo de contraseña -->
+    <div class="modal-backdrop" *ngIf="modalPasswordAbierto" (click)="cerrarResetPassword()">
+        <div class="modal modal-password" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <div>
+                    <h4>Resetear Contraseña</h4>
+                    <small>Cuenta: {{ cuentaPassword?.nombreUsuario }}</small>
+                </div>
+                <button type="button" class="btn-cerrar-modal" (click)="cerrarResetPassword()">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="nueva-password">Nueva Contraseña</label>
+                    <input id="nueva-password" type="password" class="form-control"
+                        [(ngModel)]="nuevaPassword" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+                </div>
+                <div class="form-group">
+                    <label for="confirmar-password">Confirmar Contraseña</label>
+                    <input id="confirmar-password" type="password" class="form-control"
+                        [(ngModel)]="confirmarPassword" autocomplete="new-password">
+                </div>
+
+                <div class="error-modal" *ngIf="errorPassword">{{ errorPassword }}</div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-secundario" (click)="cerrarResetPassword()">Cancelar</button>
+                <button type="button" class="btn-modal-primario" (click)="guardarPassword()"
+                    [disabled]="guardandoPassword">
+                    {{ guardandoPassword ? 'Actualizando...' : 'Actualizar Contraseña' }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmación de suspensión / activación -->
+    <div class="modal-backdrop" *ngIf="cuentaEstado as cuenta" (click)="cancelarCambioEstado()">
+        <div class="modal modal-confirmacion" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <div>
+                    <h4>{{ cuenta.estaActivo ? 'Suspender Cuenta' : 'Reactivar Cuenta' }}</h4>
+                    <small>{{ cuenta.nombreUsuario }}</small>
+                </div>
+                <button type="button" class="btn-cerrar-modal" (click)="cancelarCambioEstado()">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <p *ngIf="cuenta.estaActivo">
+                    La cuenta quedará <b>inactiva</b>: no podrá iniciar sesión, pero todos sus
+                    registros y el historial de auditoría se conservan.
+                </p>
+                <p *ngIf="!cuenta.estaActivo">
+                    La cuenta volverá a estar <b>activa</b> y podrá iniciar sesión con su
+                    contraseña actual.
+                </p>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-secundario" (click)="cancelarCambioEstado()">Cancelar</button>
+                <button type="button" class="btn-modal-primario" (click)="confirmarCambioEstado()"
+                    [disabled]="cambiandoEstado">
+                    {{ cambiandoEstado ? 'Procesando...' : (cuenta.estaActivo ? 'Suspender' : 'Reactivar') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

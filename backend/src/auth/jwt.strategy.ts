@@ -4,6 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { JWT_SECRET } from './jwt.constants';
 import { JwtPayload } from './jwt-payload.interface';
 import { UsuariosService } from '../usuarios/usuarios.service';
+import { normalizarRol } from '../common/roles';
 
 /**
  * Estrategia "jwt" de Passport.
@@ -31,7 +32,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return {
       id: usuario.id,
       nombreUsuario: usuario.nombreUsuario,
-      rol: usuario.rol,
+      // Normaliza el alias histórico 'ADMIN' a ADMINISTRADOR.
+      rol: normalizarRol(usuario.rol) ?? usuario.rol,
     };
   }
 }

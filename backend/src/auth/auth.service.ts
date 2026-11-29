@@ -12,7 +12,7 @@ import { JwtPayload } from './jwt-payload.interface';
 export const ADMIN_POR_DEFECTO = {
   nombreUsuario: 'admin',
   contrasena: 'admin123',
-  rol: 'ADMIN' as Rol,
+  rol: 'ADMINISTRADOR' as Rol,
 };
 
 @Injectable()

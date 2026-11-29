@@ -8,13 +8,25 @@ export class Usuario {
 @Column({ unique: true })
     nombreUsuario!: string;
 
+  /** Nombre y apellidos del funcionario (dato de contacto, opcional). */
+  @Column({
+    name: 'nombre_completo',
+    type: 'varchar',
+    length: 150,
+    nullable: true,
+  })
+  nombreCompleto!: string | null;
+
 @Column()
   contrasena!: string; // Aquí guardaremos la contraseña encriptada
 
-@Column({ default: 'ADMIN' })
-  rol!: string; // Puede ser ADMIN, RECAUDADOR o PANTEONERO
+// ADMINISTRADOR, RECAUDADOR, CATASTRO o PANTEONERO (los registros antiguos
+  // conservan el alias 'ADMIN', que se normaliza al iniciar sesión).
+  @Column({ default: 'RECAUDADOR' })
+  rol!: string;
 
-@Column({ default: true })
+// Una cuenta inactiva no puede iniciar sesión, pero se conserva su historial.
+  @Column({ default: true })
     estaActivo!: boolean;
 
 @CreateDateColumn()

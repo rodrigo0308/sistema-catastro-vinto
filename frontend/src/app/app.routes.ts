@@ -7,6 +7,7 @@ import { RecaudacionComponent } from './modules/recaudacion/recaudacion.componen
 import { RegistroDifuntosComponent } from './modules/registro/registro-difuntos.component';
 import { CamposantosComponent } from './modules/camposantos/camposantos.component';
 import { NotificacionesComponent } from './modules/notificaciones/notificaciones.component';
+import { GestionCuentasComponent } from './modules/usuarios/gestion-cuentas.component';
 import { PortalPublicoComponent } from './publico/portal-publico.component';
 
 export const routes: Routes = [
@@ -23,6 +24,7 @@ export const routes: Routes = [
       { path: 'recaudacion', component: RecaudacionComponent },
       { path: 'camposantos', component: CamposantosComponent },
       { path: 'notificaciones', component: NotificacionesComponent },
+      { path: 'usuarios', component: GestionCuentasComponent },
     ],
   },
 ];

@@ -1,1 +1,51 @@
 @import "leaflet/dist/leaflet.css";
+
+/* ---------- Estilos compartidos de las vistas administrativas ---------- */
+.cuentas-container .modal-backdrop,
+.exhumaciones-container .modal-backdrop{position:fixed;inset:0;z-index:1200;padding:20px;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.55)}
+.cuentas-container .modal,
+.exhumaciones-container .modal{background:#fff;border-radius:16px;max-height:90vh;overflow:auto;box-shadow:0 24px 60px rgba(15,23,42,.35)}
+.cuentas-container .modal{width:min(720px,100%)}
+.exhumaciones-container .modal{width:min(520px,100%)}
+.cuentas-container .modal-password,
+.cuentas-container .modal-confirmacion{width:min(440px,100%)}
+.cuentas-container .modal-header,
+.exhumaciones-container .modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 22px;border-bottom:1px solid #e2e8f0}
+.cuentas-container .modal-header h4,
+.exhumaciones-container .modal-header h4{margin:0 0 3px;color:#12306b;font-size:1.02rem}
+.cuentas-container .modal-header small,
+.exhumaciones-container .modal-header small{color:#64748b;font-size:.78rem}
+.cuentas-container .btn-cerrar-modal,
+.exhumaciones-container .btn-cerrar-modal{border:0;background:none;font-size:1.5rem;line-height:1;color:#64748b;cursor:pointer}
+.cuentas-container .modal-body,
+.exhumaciones-container .modal-body{padding:18px 22px;color:#334155;font-size:.9rem}
+.cuentas-container .form-group,
+.exhumaciones-container .form-group{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.cuentas-container .form-group label,
+.exhumaciones-container .form-group label{font-size:.79rem;font-weight:600;color:#334155}
+.cuentas-container .form-control,
+.exhumaciones-container .form-control{width:100%;padding:9px 12px;border-radius:9px;border:1px solid #cbd5e1;font-size:.86rem;font-family:inherit}
+.cuentas-container .error-modal,
+.exhumaciones-container .error-modal{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:9px;padding:9px 12px;font-size:.81rem;margin-top:8px}
+.cuentas-container .modal-footer,
+.exhumaciones-container .modal-footer{display:flex;justify-content:flex-end;gap:10px;padding:14px 22px 18px;border-top:1px solid #e2e8f0}
+.cuentas-container .btn-modal-secundario,
+.cuentas-container .btn-modal-primario,
+.exhumaciones-container .btn-modal-secundario,
+.exhumaciones-container .btn-modal-primario{border-radius:9px;padding:9px 16px;font-size:.84rem;font-weight:600;cursor:pointer}
+.cuentas-container .btn-modal-secundario,
+.exhumaciones-container .btn-modal-secundario{border:1px solid #cbd5e1;background:#fff;color:#334155}
+.cuentas-container .btn-modal-primario,
+.exhumaciones-container .btn-modal-primario{border:1px solid #12306b;background:#12306b;color:#fff}
+.cuentas-container .btn-modal-primario:disabled,
+.exhumaciones-container .btn-modal-primario:disabled{opacity:.6;cursor:not-allowed}
+.cuentas-container .alerta-exito,
+.cuentas-container .error-msg,
+.exhumaciones-container .alerta-exito,
+.exhumaciones-container .error-msg{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.86rem}
+.cuentas-container .alerta-exito,
+.exhumaciones-container .alerta-exito{background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46}
+.cuentas-container .error-msg,
+.exhumaciones-container .error-msg{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}
+.cuentas-container .btn-cerrar-alerta,
+.exhumaciones-container .btn-cerrar-alerta{border:0;background:none;color:inherit;font-size:1.1rem;cursor:pointer}

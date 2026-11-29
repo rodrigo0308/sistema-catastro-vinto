@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -35,6 +40,7 @@ export class UsuariosService {
    */
   async crearEntidad(datos: {
     nombreUsuario: string;
+    nombreCompleto?: string | null;
     contrasena: string;
     rol?: Rol;
     estaActivo?: boolean;
@@ -50,6 +56,7 @@ export class UsuariosService {
 
     const usuario = this.usuarioRepo.create({
       nombreUsuario,
+      nombreCompleto: (datos.nombreCompleto ?? '').trim() || null,
       contrasena,
       rol: datos.rol ?? ROL_POR_DEFECTO,
       estaActivo: datos.estaActivo ?? true,
@@ -58,10 +65,22 @@ export class UsuariosService {
     return this.usuarioRepo.save(usuario);
   }
 
-  async findAll(): Promise<UsuarioSinContrasena[]> {
-    const usuarios = await this.usuarioRepo.find({
-      order: { fechaCreacion: 'DESC' },
-    });
+  /** Cuentas ordenadas por creación, con búsqueda opcional por usuario o nombre. */
+  async findAll(busqueda?: string): Promise<UsuarioSinContrasena[]> {
+    const termino = (busqueda ?? '').trim();
+
+    const consulta = this.usuarioRepo
+      .createQueryBuilder('usuario')
+      .orderBy('usuario.fechaCreacion', 'DESC');
+
+    if (termino.length > 0) {
+      consulta.where(
+        '(usuario.nombreUsuario ILIKE :termino OR usuario.nombreCompleto ILIKE :termino)',
+        { termino: `%${termino}%` },
+      );
+    }
+
+    const usuarios = await consulta.getMany();
     return usuarios.map((usuario) => this.sinContrasena(usuario));
   }
 
@@ -108,6 +127,11 @@ export class UsuariosService {
       usuario.nombreUsuario = nombreUsuario;
     }
 
+    if (updateUsuarioDto.nombreCompleto !== undefined) {
+      usuario.nombreCompleto =
+        (updateUsuarioDto.nombreCompleto ?? '').trim() || null;
+    }
+
     if (updateUsuarioDto.contrasena) {
       usuario.contrasena = await bcrypt.hash(updateUsuarioDto.contrasena, RONDAS_BCRYPT);
     }
@@ -124,13 +148,42 @@ export class UsuariosService {
     return this.sinContrasena(actualizado);
   }
 
-  async remove(id: string): Promise<{ mensaje: string }> {
+  /**
+   * Activa o suspende una cuenta sin eliminarla, para preservar la auditoría de
+   * los registros que tenga asociados. El administrador no puede suspenderse a
+   * sí mismo y así evitar quedarse sin acceso.
+   */
+  async cambiarEstado(
+    id: string,
+    estaActivo: boolean,
+    usuarioAutenticadoId: string,
+  ): Promise<UsuarioSinContrasena> {
     const usuario = await this.buscarEntidadPorId(id);
     if (!usuario) {
       throw new NotFoundException(`No existe un usuario con el id ${id}`);
     }
 
-    await this.usuarioRepo.remove(usuario);
-    return { mensaje: `Usuario "${usuario.nombreUsuario}" eliminado correctamente` };
+    if (!estaActivo && usuario.id === usuarioAutenticadoId) {
+      throw new BadRequestException('No puede suspender su propia cuenta.');
+    }
+
+    usuario.estaActivo = estaActivo;
+    const actualizado = await this.usuarioRepo.save(usuario);
+    return this.sinContrasena(actualizado);
+  }
+
+  /** Resetea la contraseña con un nuevo hash bcrypt. */
+  async resetearContrasena(
+    id: string,
+    contrasena: string,
+  ): Promise<UsuarioSinContrasena> {
+    const usuario = await this.buscarEntidadPorId(id);
+    if (!usuario) {
+      throw new NotFoundException(`No existe un usuario con el id ${id}`);
+    }
+
+    usuario.contrasena = await bcrypt.hash(contrasena, RONDAS_BCRYPT);
+    const actualizado = await this.usuarioRepo.save(usuario);
+    return this.sinContrasena(actualizado);
   }
 }
