@@ -113,9 +113,15 @@
             (pointerup)="terminarArrastre($event)"
             (pointercancel)="terminarArrastre($event)"
         >
-            <div>
+            <div class="panel-identidad">
                 <h4>{{ panel?.bloque?.codigo_lote || 'Bloque' }}</h4>
-                <small>Distribución de nichos</small>
+                <small class="panel-tipo">
+                    {{ panel?.bloque?.tipo_espacio === 'Mausoleo' ? 'Mausoleo familiar' : 'Bloque municipal · Perpetuo' }}
+                </small>
+                <p class="panel-familia" *ngIf="panel">
+                    <span>Familia / Titular / Sector:</span>
+                    {{ panel.bloque.familia_titular || 'Sin registro' }}
+                </p>
             </div>
             <button class="btn-cerrar" (click)="cerrarPanel()" title="Cerrar panel">&times;</button>
         </div>

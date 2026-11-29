@@ -106,7 +106,12 @@ interface FormularioBloque {
 }
 
 interface PanelBloque {
-  bloque: { id: string; codigo_lote: string };
+  bloque: {
+    id: string;
+    codigo_lote: string;
+    tipo_espacio?: 'Bloque' | 'Mausoleo' | null;
+    familia_titular?: string | null;
+  };
   filas: number[];
   columnas: number[];
   nichos: Nicho[];
@@ -134,20 +139,32 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
   private map!: L.Map;
   private capaBloques?: L.GeoJSON;
 
-  // Estilos cartográficos de los bloques
-  private readonly ESTILO_BLOQUE: L.PathOptions = {
-    color: '#38bdf8',
-    weight: 2,
-    fillColor: '#0284c7',
-    fillOpacity: 0.28,
-  };
+  /**
+   * Identidad visual de la cartografía: todos los bloques perpetuos comparten
+   * el azul institucional y cada mausoleo familiar recibe un tono propio y
+   * determinista para distinguirse de sus vecinos sobre el satélite.
+   */
+  private readonly AZUL_BLOQUE = '#2563EB';
+  private readonly AZUL_BLOQUE_BORDE = '#1D4ED8';
+  private readonly COLOR_SELECCION = '#FACC15';
 
-  private readonly ESTILO_BLOQUE_RESALTADO: L.PathOptions = {
-    color: '#facc15',
-    weight: 3,
-    fillColor: '#0284c7',
-    fillOpacity: 0.45,
-  };
+  /** Paleta armónica de 14 tonos, todos legibles sobre imagen satelital. */
+  private readonly PALETA_MAUSOLEOS = [
+    '#F97316',
+    '#10B981',
+    '#8B5CF6',
+    '#EF4444',
+    '#14B8A6',
+    '#F59E0B',
+    '#6366F1',
+    '#EC4899',
+    '#84CC16',
+    '#06B6D4',
+    '#D946EF',
+    '#F43F5E',
+    '#0EA5E9',
+    '#A855F7',
+  ];
 
   private predioSeleccionado = '';
 
@@ -404,54 +421,96 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private esMausoleo(properties: any): boolean {
+    return (properties?.tipo_espacio ?? '').toLowerCase() === 'mausoleo';
+  }
+
+  /** Color estable por código: un mausoleo conserva siempre el mismo tono. */
+  private colorMausoleo(codigo: string): string {
+    let hash = 0;
+    for (const caracter of (codigo ?? '').toUpperCase()) {
+      hash = (hash * 31 + caracter.charCodeAt(0)) % 1_000_000;
+    }
+    return this.PALETA_MAUSOLEOS[hash % this.PALETA_MAUSOLEOS.length];
+  }
+
+  /** Estilo base: azul único para bloques, tono propio para cada mausoleo. */
+  private estiloPredio(properties: any): L.PathOptions {
+    if (this.esMausoleo(properties)) {
+      const color = this.colorMausoleo(properties?.codigo_lote ?? '');
+      return { color, weight: 2, fillColor: color, fillOpacity: 0.45 };
+    }
+
+    return {
+      color: this.AZUL_BLOQUE_BORDE,
+      weight: 2,
+      fillColor: this.AZUL_BLOQUE,
+      fillOpacity: 0.32,
+    };
+  }
+
+  /** Selección: conserva el color de la capa y suma borde amarillo grueso. */
+  private estiloPredioSeleccionado(properties: any): L.PathOptions {
+    return {
+      ...this.estiloPredio(properties),
+      color: this.COLOR_SELECCION,
+      weight: 3.5,
+      fillOpacity: 0.6,
+    };
+  }
+
   /**
-   * Pinta los bloques con el azul institucional, que contrasta con la
-   * vegetación del satélite, y los resalta en amarillo al pasar el mouse
-   * o cuando su panel está abierto.
+   * Pinta los bloques en azul institucional y los mausoleos en colores
+   * variados, resaltándolos en amarillo al pasar el mouse o al seleccionarlos.
    */
   private dibujarBloques(geojsonData: any): void {
     this.capaBloques?.remove();
 
     this.capaBloques = L.geoJSON(geojsonData, {
-      style: () => ({ ...this.ESTILO_BLOQUE }),
+      style: (feature) => this.estiloPredio(feature?.properties),
       onEachFeature: (feature, layer) => {
         const properties = feature.properties ?? {};
         const capa = layer as L.Path;
+        const familia = properties.familia_titular
+          ? `<br><small>${properties.familia_titular}</small>`
+          : '';
 
         layer.bindTooltip(
-          `<b>${properties.codigo_lote ?? 'Bloque'}</b><br><small>Haz clic para ver los nichos</small>`,
+          `<b>${properties.codigo_lote ?? 'Bloque'}</b>${familia}<br><small>Haz clic para ver los nichos</small>`,
           { sticky: true },
         );
 
         layer.on('mouseover', () => {
-          capa.setStyle(this.ESTILO_BLOQUE_RESALTADO);
+          capa.setStyle(this.estiloPredioSeleccionado(properties));
         });
 
         layer.on('mouseout', () => {
           capa.setStyle(
             this.predioSeleccionado === properties.id
-              ? this.ESTILO_BLOQUE_RESALTADO
-              : this.ESTILO_BLOQUE,
+              ? this.estiloPredioSeleccionado(properties)
+              : this.estiloPredio(properties),
           );
         });
 
         layer.on('click', (evento: L.LeafletMouseEvent) => {
           // Evita que el clic llegue al mapa y cierre el panel recién abierto
           L.DomEvent.stopPropagation(evento);
+          // El predio elegido se dibuja por encima del resto de las capas
+          capa.bringToFront();
           this.abrirBloque(properties.id);
         });
       },
     }).addTo(this.map);
   }
 
-  /** Reaplica el resaltado amarillo solo al bloque actualmente seleccionado. */
+  /** Reaplica el resaltado amarillo solo al predio actualmente seleccionado. */
   private actualizarResaltadoBloques(): void {
     this.capaBloques?.eachLayer((layer) => {
-      const id = (layer as any)?.feature?.properties?.id;
+      const properties = (layer as any)?.feature?.properties ?? {};
       (layer as L.Path).setStyle(
-        id && id === this.predioSeleccionado
-          ? this.ESTILO_BLOQUE_RESALTADO
-          : this.ESTILO_BLOQUE,
+        properties.id && properties.id === this.predioSeleccionado
+          ? this.estiloPredioSeleccionado(properties)
+          : this.estiloPredio(properties),
       );
     });
   }
