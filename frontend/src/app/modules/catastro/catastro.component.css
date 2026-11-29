@@ -867,3 +867,182 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ---------- Ventana flotante del Bloque 5 (plantas y secciones) ---------- */
+.modal-bloque5 {
+    max-width: 1080px;
+    border-top-color: #2563eb;
+}
+
+.piso-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 12px 18px 0;
+    background: #f1f5f9;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.piso-tabs button {
+    padding: 10px 18px;
+    border: 1px solid #cbd5e1;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 0.85em;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.piso-tabs button:hover {
+    background: #dbe3ec;
+}
+
+.piso-tabs button.activo {
+    background: #fff;
+    color: #1d4ed8;
+    box-shadow: inset 0 3px 0 #2563eb;
+}
+
+.piso-grid {
+    display: grid;
+    gap: 10px;
+}
+
+/* Planta Baja: Frente vertical a la izquierda; F-NORTE sobre C-SUD a la derecha. */
+.piso-grid.piso-pb {
+    grid-template-columns: 8fr 17fr;
+    grid-template-rows: 4fr 4fr;
+    grid-template-areas:
+        "frente norte"
+        "frente sud";
+    min-height: 250px;
+}
+
+/* Planta Alta: Secciones 1 y 2, bloque central F-NORTE/C-SUD, Secciones 3 y 4. */
+.piso-grid.piso-pa {
+    grid-template-columns: 8fr 8fr 13fr 8fr 8fr;
+    grid-template-rows: 4fr 4fr;
+    grid-template-areas:
+        "s1 s2 norte s3 s4"
+        "s1 s2 sud s3 s4";
+    min-height: 230px;
+}
+
+.seccion-card {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.seccion-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+}
+
+.seccion-card.activa {
+    border-color: #1d4ed8;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+}
+
+.tono-celeste {
+    background: #e0f2fe;
+    border-color: #bae6fd;
+    color: #075985;
+}
+
+.tono-ambar {
+    background: #fef3c7;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.seccion-nombre {
+    font-size: 0.85em;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.seccion-medidas {
+    font-size: 0.72em;
+    opacity: 0.8;
+}
+
+.seccion-mini {
+    display: grid;
+    gap: 1px;
+    margin-top: 4px;
+}
+
+.seccion-mini i {
+    display: block;
+    height: 4px;
+    border-radius: 1px;
+    background: currentColor;
+    opacity: 0.35;
+}
+
+.piso-nota {
+    margin: 12px 0 0;
+    font-size: 0.8em;
+    color: #475569;
+}
+
+.piso-vacio {
+    margin: 16px 0 0;
+    font-size: 0.85em;
+    color: #64748b;
+}
+
+.seccion-detalle {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed #cbd5e1;
+}
+
+.seccion-detalle-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.seccion-detalle-header h5 {
+    margin: 0;
+    font-size: 0.95em;
+    color: #1e293b;
+}
+
+.seccion-detalle-header small {
+    font-size: 0.75em;
+    color: #64748b;
+}
+
+@media (max-width: 860px) {
+    .piso-grid.piso-pb,
+    .piso-grid.piso-pa {
+        grid-template-columns: 1fr;
+        grid-template-rows: none;
+        grid-template-areas: none;
+        grid-auto-rows: minmax(96px, auto);
+    }
+
+    .seccion-card {
+        grid-area: auto !important;
+    }
+}
+
+.modal-bloque5 .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+}

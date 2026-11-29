@@ -404,4 +404,125 @@
             </div>
         </div>
     </div>
+
+    <!-- Ventana flotante del Bloque 5: plantas, secciones y grilla de nichos -->
+    <div class="modal-backdrop" *ngIf="ventanaBloque5Abierta" (click)="cerrarVentanaBloque5()">
+        <div class="modal modal-bloque5" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <div>
+                    <h4>Bloque 5 — Distribución arquitectónica</h4>
+                    <small>Elija una sección del esquema para ver su grilla de nichos</small>
+                </div>
+                <button type="button" class="btn-cerrar-modal" (click)="cerrarVentanaBloque5()">&times;</button>
+            </div>
+
+            <div class="piso-tabs" role="tablist">
+                <button type="button" role="tab" [attr.aria-selected]="pisoActivo === 'PB'"
+                    [class.activo]="pisoActivo === 'PB'" (click)="cambiarPiso('PB')">
+                    Planta Baja (Piso 1)
+                </button>
+                <button type="button" role="tab" [attr.aria-selected]="pisoActivo === 'PA'"
+                    [class.activo]="pisoActivo === 'PA'" (click)="cambiarPiso('PA')">
+                    Planta Alta (Piso 2)
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Esquema proporcional: PB = Frente + F-NORTE / C-SUD -->
+                <div class="piso-grid" [ngClass]="pisoActivo === 'PB' ? 'piso-pb' : 'piso-pa'">
+                    <button type="button"
+                        *ngFor="let s of seccionesPiso"
+                        class="seccion-card"
+                        [ngClass]="['tono-' + s.tono, s.id === seccionActiva?.id ? 'activa' : '']"
+                        [style.grid-area]="s.area"
+                        (click)="seleccionarSeccion(s)">
+                        <span class="seccion-nombre">{{ s.seccion }}</span>
+                        <span class="seccion-medidas">{{ s.filas }} filas × {{ s.columnas }} columnas</span>
+                        <span class="seccion-mini"
+                            [style.grid-template-columns]="'repeat(' + s.columnas + ', 1fr)'">
+                            <i *ngFor="let celda of s.celdas"></i>
+                        </span>
+                    </button>
+                </div>
+
+                <p class="piso-nota" *ngIf="pisoActivo === 'PB'">
+                    Planta Baja: <b>PB Frente</b> ocupa el frente del predio y, a su derecha,
+                    <b>F-NORTE</b> queda sobre <b>C-SUD</b>.
+                </p>
+                <p class="piso-nota" *ngIf="pisoActivo === 'PA'">
+                    Planta Alta: <b>Secciones 1 y 2</b> a un extremo, el bloque central
+                    <b>F-NORTE / C-SUD</b> y las <b>Secciones 3 y 4</b> al otro extremo.
+                </p>
+
+                <p class="piso-vacio" *ngIf="!seccionActiva">
+                    Haga clic en una sección del esquema para desplegar su grilla de nichos.
+                </p>
+
+                <!-- Grilla matricial de la sección elegida -->
+                <div class="seccion-detalle" *ngIf="seccionActiva as s">
+                    <div class="seccion-detalle-header">
+                        <h5>{{ s.codigo }}</h5>
+                        <small>
+                            {{ s.nivel === 'PB' ? 'Planta Baja (Piso 1)' : 'Planta Alta (Piso 2)' }}
+                            · {{ s.filas }} filas × {{ s.columnas }} columnas
+                        </small>
+                    </div>
+
+                    <div class="panel-estado" *ngIf="cargandoSeccion">Cargando nichos...</div>
+                    <div class="panel-error" *ngIf="errorSeccion">{{ errorSeccion }}</div>
+
+                    <div class="grid-scroll" *ngIf="!cargandoSeccion && !errorSeccion && panelSeccion">
+                        <table class="nichos-grid">
+                            <thead>
+                                <tr>
+                                    <th class="esquina">F\C</th>
+                                    <th *ngFor="let columna of panelSeccion.columnas">{{ columna }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let fila of matrizSeccion">
+                                    <th class="fila-header">{{ fila.fila }}</th>
+                                    <td
+                                        *ngFor="let nicho of fila.celdas"
+                                        class="celda"
+                                        [ngClass]="[claseEstado(nicho), esResaltado(nicho) ? 'resaltada' : '']"
+                                        [title]="descripcionNicho(nicho)"
+                                        (click)="seleccionarCeldaSeccion(nicho)"
+                                    >
+                                        <span class="celda-letra">{{ letraEstado(nicho) }}</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="detalle-celda" *ngIf="celdaSeccion as n">
+                        <h5>
+                            Fila {{ n.fila }}, Columna {{ n.columna }}
+                            <span class="badge" [ngClass]="claseEstado(n)">{{ n.estado }}</span>
+                        </h5>
+                        <p><b>Difunto:</b> {{ nombreDifunto(n) }}</p>
+                        <p><b>Solicitante:</b> {{ n.solicitante || 'Sin registro' }}</p>
+                        <p><b>Entierro:</b> {{ fechaNicho(n) || 'Sin registro' }}</p>
+                        <p><b>Régimen / Vencimiento:</b> {{ regimenNicho(n) }}</p>
+                        <p><b>Resolución:</b> {{ n.resolucion || 'Sin registro' }}</p>
+
+                        <button class="btn-registrar" *ngIf="n.estado === 'Libre'" (click)="irARegistro(n)">
+                            Registrar difunto en este nicho
+                        </button>
+                        <button class="btn-editar-registro"
+                            *ngIf="n.estado === 'Ocupado' || n.estado === 'Mora' || n.estado === 'Pendiente de Pago'"
+                            (click)="abrirEdicion(n)">
+                            Editar Registro
+                        </button>
+                    </div>
+
+                    <p class="panel-vacio"
+                        *ngIf="!cargandoSeccion && panelSeccion && panelSeccion.nichos.length === 0">
+                        Esta sección no tiene nichos registrados.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>

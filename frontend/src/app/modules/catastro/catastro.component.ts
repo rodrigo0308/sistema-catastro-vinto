@@ -111,10 +111,28 @@ interface PanelBloque {
     codigo_lote: string;
     tipo_espacio?: 'Bloque' | 'Mausoleo' | null;
     familia_titular?: string | null;
+    grupo?: string | null;
+    nivel?: 'PB' | 'PA' | null;
+    seccion?: string | null;
   };
   filas: number[];
   columnas: number[];
   nichos: Nicho[];
+}
+
+/** Sección del Bloque 5 dibujada a escala en la ventana flotante por pisos. */
+interface SeccionBloque5 {
+  id: string;
+  codigo: string;
+  nivel: 'PB' | 'PA';
+  seccion: string;
+  filas: number;
+  columnas: number;
+  /** Área del esquema CSS (frente, norte, sud, s1..s4). */
+  area: string;
+  tono: 'celeste' | 'ambar';
+  /** Celdas de la miniatura proporcional (filas x columnas). */
+  celdas: number[];
 }
 
 interface ResultadoBusqueda extends Nicho {
@@ -201,6 +219,30 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
   guardandoBloque = false;
   errorBloque = '';
   private capaDibujo?: L.LayerGroup;
+
+  // Ventana flotante del Bloque 5: esquema por plantas (PB / PA) y secciones
+  ventanaBloque5Abierta = false;
+  pisoActivo: 'PB' | 'PA' = 'PB';
+  seccionesBloque5: SeccionBloque5[] = [];
+  seccionActiva: SeccionBloque5 | null = null;
+  panelSeccion: PanelBloque | null = null;
+  matrizSeccion: FilaMatriz[] = [];
+  cargandoSeccion = false;
+  errorSeccion = '';
+  celdaSeccion: Nicho | null = null;
+
+  /** Ubicación de cada sección dentro del esquema de su planta. */
+  private readonly AREAS_BLOQUE_5: Record<string, string> = {
+    'PB|Frente': 'frente',
+    'PB|F-NORTE': 'norte',
+    'PB|C-SUD': 'sud',
+    'PA|Sección 1': 's1',
+    'PA|Sección 2': 's2',
+    'PA|F-NORTE': 'norte',
+    'PA|C-SUD': 'sud',
+    'PA|Sección 3': 's3',
+    'PA|Sección 4': 's4',
+  };
 
   // Arrastre de la ventana flotante dentro del contenedor del mapa
   arrastrando = false;
@@ -465,6 +507,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
    */
   private dibujarBloques(geojsonData: any): void {
     this.capaBloques?.remove();
+    this.prepararSeccionesBloque5(geojsonData);
 
     this.capaBloques = L.geoJSON(geojsonData, {
       style: (feature) => this.estiloPredio(feature?.properties),
@@ -476,7 +519,11 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
           : '';
 
         layer.bindTooltip(
-          `<b>${properties.codigo_lote ?? 'Bloque'}</b>${familia}<br><small>Haz clic para ver los nichos</small>`,
+          `<b>${properties.codigo_lote ?? 'Bloque'}</b>${familia}<br><small>${
+            this.esSeccionBloque5(properties)
+              ? 'Haz clic para ver las plantas del Bloque 5'
+              : 'Haz clic para ver los nichos'
+          }</small>`,
           { sticky: true },
         );
 
@@ -497,6 +544,14 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
           L.DomEvent.stopPropagation(evento);
           // El predio elegido se dibuja por encima del resto de las capas
           capa.bringToFront();
+
+          // El Bloque 5 se explora por plantas y secciones, no como una sola
+          // grilla: al tocar cualquiera de sus caras se abre la ventana por pisos.
+          if (this.esSeccionBloque5(properties)) {
+            this.abrirVentanaBloque5();
+            return;
+          }
+
           this.abrirBloque(properties.id);
         });
       },
@@ -575,6 +630,183 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     this.nichoResaltado = null;
     this.errorPanel = '';
     this.cargandoPanel = false;
+  }
+
+  // ---------- Ventana flotante del Bloque 5 (plantas y secciones) ----------
+
+  /** Indica si el predio es una cara del grupo lógico Bloque 5. */
+  private esSeccionBloque5(properties: any): boolean {
+    return properties?.grupo === 'Bloque 5' && !this.esMausoleo(properties);
+  }
+
+  /** Secciones que se dibujan en la planta activa. */
+  get seccionesPiso(): SeccionBloque5[] {
+    return this.seccionesBloque5.filter(
+      (seccion) => seccion.nivel === this.pisoActivo,
+    );
+  }
+
+  /** Celdas de la miniatura proporcional de una sección. */
+  private celdasMiniatura(filas: number, columnas: number): number[] {
+    const total = Math.max(0, Math.trunc(filas * columnas));
+    return Array.from({ length: total }, (_, indice) => indice);
+  }
+
+  /**
+   * Arma el esquema por plantas con las caras del Bloque 5 que entrega el
+   * GeoJSON (grupo, nivel, sección y dimensiones de la grilla).
+   */
+  private prepararSeccionesBloque5(geojsonData: any): void {
+    const features: any[] = geojsonData?.features ?? [];
+
+    this.seccionesBloque5 = features
+      .filter((feature) => this.esSeccionBloque5(feature?.properties))
+      .map((feature): SeccionBloque5 => {
+        const properties = feature.properties;
+        const nivel: 'PB' | 'PA' = properties.nivel === 'PA' ? 'PA' : 'PB';
+        const seccion: string = properties.seccion ?? properties.codigo_lote;
+        const filas = Number(properties.filas) || 0;
+        const columnas = Number(properties.columnas) || 0;
+
+        return {
+          id: properties.id,
+          codigo: properties.codigo_lote,
+          nivel,
+          seccion,
+          filas,
+          columnas,
+          area: this.AREAS_BLOQUE_5[`${nivel}|${seccion}`] ?? 'frente',
+          tono:
+            seccion === 'F-NORTE' || seccion === 'C-SUD' ? 'ambar' : 'celeste',
+          celdas: this.celdasMiniatura(filas, columnas),
+        };
+      })
+      .sort((a, b) => a.codigo.localeCompare(b.codigo));
+
+    const vigente = this.seccionActiva;
+    if (vigente && !this.seccionesBloque5.some((s) => s.id === vigente.id)) {
+      this.seccionActiva = null;
+      this.panelSeccion = null;
+      this.matrizSeccion = [];
+      this.celdaSeccion = null;
+    }
+  }
+
+  /** Abre la ventana por pisos del Bloque 5, siempre en Planta Baja. */
+  abrirVentanaBloque5(): void {
+    this.cerrarPanel();
+    this.ventanaBloque5Abierta = true;
+    this.pisoActivo = 'PB';
+    this.seccionActiva = null;
+    this.panelSeccion = null;
+    this.matrizSeccion = [];
+    this.celdaSeccion = null;
+    this.cargandoSeccion = false;
+    this.errorSeccion = '';
+  }
+
+  cerrarVentanaBloque5(): void {
+    this.ventanaBloque5Abierta = false;
+    this.seccionActiva = null;
+    this.panelSeccion = null;
+    this.matrizSeccion = [];
+    this.celdaSeccion = null;
+    this.celdaSeleccionada = null;
+    this.nichoResaltado = null;
+    this.cargandoSeccion = false;
+    this.errorSeccion = '';
+  }
+
+  /** Cambia entre Planta Baja y Planta Alta sin cerrar la ventana. */
+  cambiarPiso(piso: 'PB' | 'PA'): void {
+    if (this.pisoActivo === piso) {
+      return;
+    }
+
+    this.pisoActivo = piso;
+    this.seccionActiva = null;
+    this.panelSeccion = null;
+    this.matrizSeccion = [];
+    this.celdaSeccion = null;
+    this.celdaSeleccionada = null;
+    this.nichoResaltado = null;
+    this.errorSeccion = '';
+  }
+
+  /** Despliega debajo del esquema la grilla de la sección elegida. */
+  seleccionarSeccion(seccion: SeccionBloque5): void {
+    this.seccionActiva = seccion;
+    this.cargarSeccion(seccion);
+  }
+
+  /** Trae los nichos de una sección y arma su matriz filas x columnas. */
+  private cargarSeccion(
+    seccion: SeccionBloque5,
+    resaltado?: { fila: number; columna: number },
+  ): void {
+    this.cargandoSeccion = true;
+    this.errorSeccion = '';
+    this.celdaSeccion = null;
+    this.celdaSeleccionada = null;
+    this.nichoResaltado = resaltado ?? null;
+
+    this.http
+      .get<PanelBloque>(`${API_URL}/catastro/bloque/${seccion.id}/nichos`)
+      .subscribe({
+        next: (data) => {
+          this.panelSeccion = data;
+          this.matrizSeccion = data.filas.map((fila) => ({
+            fila,
+            celdas: data.columnas.map(
+              (columna) =>
+                data.nichos.find(
+                  (nicho) =>
+                    nicho.fila === fila && nicho.columna === columna,
+                ) ?? null,
+            ),
+          }));
+
+          if (resaltado) {
+            this.celdaSeccion =
+              data.nichos.find(
+                (nicho) =>
+                  nicho.fila === resaltado.fila &&
+                  nicho.columna === resaltado.columna,
+              ) ?? null;
+            this.celdaSeleccionada = this.celdaSeccion;
+          }
+
+          this.cargandoSeccion = false;
+        },
+        error: (err) => {
+          console.error('Error al obtener los nichos de la sección:', err);
+          this.errorSeccion =
+            'No se pudieron cargar los nichos de esta sección. Verifique la conexión con el servidor.';
+          this.cargandoSeccion = false;
+        },
+      });
+  }
+
+  /** Selecciona una celda dentro de la grilla de la sección abierta. */
+  seleccionarCeldaSeccion(nicho: Nicho | null): void {
+    this.seleccionarCelda(nicho);
+    this.celdaSeccion = nicho;
+  }
+
+  /**
+   * Recarga la vista de origen del nicho: la ventana por pisos si el nicho
+   * pertenece a la sección abierta, o el panel flotante del bloque si no.
+   */
+  private refrescarNicho(nicho: Nicho): void {
+    const resaltado = { fila: nicho.fila, columna: nicho.columna };
+    const seccion = this.seccionActiva;
+
+    if (this.ventanaBloque5Abierta && seccion && seccion.id === nicho.predio_id) {
+      this.cargarSeccion(seccion, resaltado);
+      return;
+    }
+
+    this.abrirBloque(nicho.predio_id, resaltado);
   }
 
   /** Inicia el arrastre de la ventana flotante desde su barra de título. */
@@ -692,10 +924,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
         next: () => {
           this.confirmandoPago = false;
           this.comprobanteCaja = '';
-          this.abrirBloque(nicho.predio_id, {
-            fila: nicho.fila,
-            columna: nicho.columna,
-          });
+          this.refrescarNicho(nicho);
         },
         error: (err) => {
           console.error('Error al confirmar el pago en caja:', err);
@@ -709,7 +938,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
 
   /** Lleva al formulario de registro con el bloque y la celda elegidos. */
   irARegistro(nicho: Nicho): void {
-    const bloque = this.panel?.bloque;
+    const bloque = this.panel?.bloque ?? this.panelSeccion?.bloque;
     if (!bloque) {
       return;
     }
@@ -726,7 +955,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
 
   /** Navega al Módulo Tributario con los datos de la celda ocupada o en mora. */
   pagarMantenimiento(nicho: Nicho): void {
-    const bloque = this.panel?.bloque;
+    const bloque = this.panel?.bloque ?? this.panelSeccion?.bloque;
     const codigo = bloque?.codigo_lote ?? 'Bloque';
 
     this.router.navigate(['/dashboard/recaudacion'], {
@@ -1122,10 +1351,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
         next: () => {
           this.guardandoEdicion = false;
           this.modalEdicionAbierto = false;
-          this.abrirBloque(celda.predio_id, {
-            fila: celda.fila,
-            columna: celda.columna,
-          });
+          this.refrescarNicho(celda);
         },
         error: (err) => {
           console.error('Error al actualizar el registro:', err);
