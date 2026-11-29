@@ -1046,3 +1046,71 @@
     flex: 1 1 auto;
     min-height: 0;
 }
+
+/* ---------- Selector Lado Norte / Sud de los Bloques 3 y 4 ---------- */
+.panel-cara-activa {
+    font-size: 0.72em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.9;
+}
+
+.panel-caras {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: #eef2f7;
+    border-bottom: 1px solid #d7dee7;
+}
+
+.panel-caras-titulo {
+    font-size: 0.72em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.selector-cara-tabs {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+}
+
+.selector-cara-tabs button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #334155;
+    font-size: 0.8em;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.selector-cara-tabs button small {
+    font-size: 0.85em;
+    font-weight: 600;
+    opacity: 0.65;
+}
+
+.selector-cara-tabs button:hover {
+    border-color: #94a3b8;
+}
+
+.selector-cara-tabs button.activo {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #fff;
+}
+
+.selector-cara-tabs button.activo small {
+    opacity: 0.85;
+}

@@ -131,8 +131,25 @@ interface SeccionBloque5 {
   /** Área del esquema CSS (frente, norte, sud, s1..s4). */
   area: string;
   tono: 'celeste' | 'ambar';
-  /** Celdas de la miniatura proporcional (filas x columnas). */
+    /** Celdas de la miniatura proporcional (filas x columnas). */
   celdas: number[];
+}
+
+/**
+ * Bloque 3 y Bloque 4 comparten huella poligonal: cada uno se dibuja como dos
+ * caras (Norte y Sud) sobre el mismo terreno y el panel alterna entre ellas.
+ */
+interface CaraBloque {
+  id: string;
+  codigo: string;
+  lado: 'Norte' | 'Sud';
+  filas: number;
+  columnas: number;
+}
+
+interface GrupoCaras {
+  grupo: string;
+  caras: CaraBloque[];
 }
 
 interface ResultadoBusqueda extends Nicho {
@@ -230,6 +247,11 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
   cargandoSeccion = false;
   errorSeccion = '';
   celdaSeccion: Nicho | null = null;
+
+  // Caras Norte / Sud de los Bloques 3 y 4 (comparten el mismo polígono)
+  gruposCaras: GrupoCaras[] = [];
+  grupoCarasSeleccionado: GrupoCaras | null = null;
+  caraActiva: 'Norte' | 'Sud' = 'Norte';
 
   /** Ubicación de cada sección dentro del esquema de su planta. */
   private readonly AREAS_BLOQUE_5: Record<string, string> = {
@@ -508,6 +530,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
   private dibujarBloques(geojsonData: any): void {
     this.capaBloques?.remove();
     this.prepararSeccionesBloque5(geojsonData);
+    this.prepararGruposCaras(geojsonData);
 
     this.capaBloques = L.geoJSON(geojsonData, {
       style: (feature) => this.estiloPredio(feature?.properties),
@@ -517,13 +540,19 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
         const familia = properties.familia_titular
           ? `<br><small>${properties.familia_titular}</small>`
           : '';
+        // Las caras compartidas se anuncian por bloque, no por polígono suelto.
+        const grupoCaras = this.grupoCarasDe(properties);
+        const titulo = grupoCaras
+          ? `${grupoCaras.grupo} (Norte / Sud)`
+          : (properties.codigo_lote ?? 'Bloque');
+        const ayuda = this.esSeccionBloque5(properties)
+          ? 'Haz clic para ver las plantas del Bloque 5'
+          : grupoCaras
+            ? 'Haz clic para elegir Lado Norte o Sud'
+            : 'Haz clic para ver los nichos';
 
         layer.bindTooltip(
-          `<b>${properties.codigo_lote ?? 'Bloque'}</b>${familia}<br><small>${
-            this.esSeccionBloque5(properties)
-              ? 'Haz clic para ver las plantas del Bloque 5'
-              : 'Haz clic para ver los nichos'
-          }</small>`,
+          `<b>${titulo}</b>${grupoCaras ? '' : familia}<br><small>${ayuda}</small>`,
           { sticky: true },
         );
 
@@ -552,6 +581,14 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
             return;
           }
 
+          // Bloque 3 y Bloque 4 dibujan Norte y Sud sobre la misma huella: se
+          // abre el selector de cara en lugar de la grilla del polígono tocado.
+          const grupoCaras = this.grupoCarasDe(properties);
+          if (grupoCaras) {
+            this.abrirGrupoCaras(grupoCaras);
+            return;
+          }
+
           this.abrirBloque(properties.id);
         });
       },
@@ -576,6 +613,15 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     resaltado?: { fila: number; columna: number },
   ): void {
     this.predioSeleccionado = predioId;
+    // Si el predio pertenece a un bloque de caras, el panel muestra el selector
+    // y queda marcada la cara correspondiente (Norte o Sud).
+    this.grupoCarasSeleccionado = this.grupoPorPredioId(predioId);
+    const cara = this.grupoCarasSeleccionado?.caras.find(
+      (opcion) => opcion.id === predioId,
+    );
+    if (cara) {
+      this.caraActiva = cara.lado;
+    }
     this.actualizarResaltadoBloques();
     this.panelAbierto = true;
     this.cargandoPanel = true;
@@ -622,6 +668,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
   /** Oculta limpiamente la ventana flotante y sus resaltados. */
   cerrarPanel(): void {
     this.predioSeleccionado = '';
+    this.grupoCarasSeleccionado = null;
     this.actualizarResaltadoBloques();
     this.panelAbierto = false;
     this.panel = null;
@@ -630,6 +677,105 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     this.nichoResaltado = null;
     this.errorPanel = '';
     this.cargandoPanel = false;
+  }
+
+  // ---------- Bloques 3 y 4: caras Norte / Sud sobre la misma huella ----------
+
+  /**
+   * Agrupa las caras Norte y Sud de los Bloques 3 y 4 a partir del GeoJSON.
+   * Cada cara conserva su id para consultar su propia grilla.
+   */
+  private prepararGruposCaras(geojsonData: any): void {
+    const features: any[] = geojsonData?.features ?? [];
+    const grupos = new Map<string, CaraBloque[]>();
+
+    for (const feature of features) {
+      const properties = feature?.properties ?? {};
+      const partes = /^(Bloque\s*[34])\s*-\s*(Norte|Sud)$/i.exec(
+        String(properties.codigo_lote ?? '').trim(),
+      );
+
+      if (!partes || this.esMausoleo(properties)) {
+        continue;
+      }
+
+      const grupo = partes[1].replace(/\s+/g, ' ');
+      const ladoLetra = partes[2].toLowerCase();
+      const lado: 'Norte' | 'Sud' = ladoLetra === 'sud' ? 'Sud' : 'Norte';
+      const caras = grupos.get(grupo) ?? [];
+
+      caras.push({
+        id: properties.id,
+        codigo: properties.codigo_lote,
+        lado,
+        filas: Number(properties.filas) || 0,
+        columnas: Number(properties.columnas) || 0,
+      });
+      grupos.set(grupo, caras);
+    }
+
+    this.gruposCaras = [...grupos.entries()]
+      .map(([grupo, caras]) => ({
+        grupo,
+        caras: caras.sort((a, b) => (a.lado === b.lado ? 0 : a.lado === 'Norte' ? -1 : 1)),
+      }))
+      .sort((a, b) => a.grupo.localeCompare(b.grupo));
+
+    if (
+      this.grupoCarasSeleccionado &&
+      !this.gruposCaras.some(
+        (grupo) => grupo.grupo === this.grupoCarasSeleccionado?.grupo,
+      )
+    ) {
+      this.grupoCarasSeleccionado = null;
+    }
+  }
+
+  /** Grupo (Bloque 3 o 4) al que pertenece el polígono tocado. */
+  private grupoCarasDe(properties: any): GrupoCaras | null {
+    const partes = /^(Bloque\s*[34])\s*-\s*(Norte|Sud)$/i.exec(
+      String(properties?.codigo_lote ?? '').trim(),
+    );
+
+    if (!partes) {
+      return null;
+    }
+
+    const grupo = partes[1].replace(/\s+/g, ' ');
+    return this.gruposCaras.find((opcion) => opcion.grupo === grupo) ?? null;
+  }
+
+  private grupoPorPredioId(predioId: string): GrupoCaras | null {
+    return (
+      this.gruposCaras.find((grupo) =>
+        grupo.caras.some((cara) => cara.id === predioId),
+      ) ?? null
+    );
+  }
+
+  /** Abre el bloque de caras siempre en el Lado Norte. */
+  private abrirGrupoCaras(grupo: GrupoCaras): void {
+    const norte =
+      grupo.caras.find((cara) => cara.lado === 'Norte') ?? grupo.caras[0];
+    this.caraActiva = norte.lado;
+    this.abrirBloque(norte.id);
+  }
+
+  /** Alterna entre Lado Norte y Lado Sud recargando la grilla de esa cara. */
+  cambiarCara(lado: 'Norte' | 'Sud'): void {
+    const grupo = this.grupoCarasSeleccionado;
+
+    if (!grupo || this.caraActiva === lado) {
+      return;
+    }
+
+    const cara = grupo.caras.find((opcion) => opcion.lado === lado);
+    if (!cara) {
+      return;
+    }
+
+    this.caraActiva = lado;
+    this.abrirBloque(cara.id);
   }
 
   // ---------- Ventana flotante del Bloque 5 (plantas y secciones) ----------

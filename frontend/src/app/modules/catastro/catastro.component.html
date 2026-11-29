@@ -114,16 +114,36 @@
             (pointercancel)="terminarArrastre($event)"
         >
             <div class="panel-identidad">
-                <h4>{{ panel?.bloque?.codigo_lote || 'Bloque' }}</h4>
+                <h4>{{ grupoCarasSeleccionado?.grupo || panel?.bloque?.codigo_lote || 'Bloque' }}</h4>
                 <small class="panel-tipo">
                     {{ panel?.bloque?.tipo_espacio === 'Mausoleo' ? 'Mausoleo familiar' : 'Bloque municipal · Perpetuo' }}
                 </small>
-                <p class="panel-familia" *ngIf="panel">
+                <small class="panel-cara-activa" *ngIf="grupoCarasSeleccionado">
+                    Lado {{ caraActiva }} · {{ panel?.bloque?.codigo_lote }}
+                </small>
+                <p class="panel-familia" *ngIf="panel && !grupoCarasSeleccionado">
                     <span>Familia / Titular / Sector:</span>
                     {{ panel.bloque.familia_titular || 'Sin registro' }}
                 </p>
             </div>
             <button class="btn-cerrar" (click)="cerrarPanel()" title="Cerrar panel">&times;</button>
+        </div>
+
+        <!-- Selector Norte / Sud para Bloque 3 y Bloque 4 (misma huella) -->
+        <div class="panel-caras" *ngIf="grupoCarasSeleccionado as grupo">
+            <span class="panel-caras-titulo">Cara del bloque</span>
+            <div class="selector-cara-tabs">
+                <button
+                    type="button"
+                    *ngFor="let cara of grupo.caras"
+                    [class.activo]="cara.lado === caraActiva"
+                    [attr.aria-pressed]="cara.lado === caraActiva"
+                    (click)="cambiarCara(cara.lado)"
+                >
+                    Lado {{ cara.lado }}
+                    <small>{{ cara.filas }} × {{ cara.columnas }}</small>
+                </button>
+            </div>
         </div>
 
         <div class="panel-body">
