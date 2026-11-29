@@ -18,6 +18,9 @@ import { ActualizarNichoDto } from './dto/actualizar-nicho.dto';
 import { CrearCamposantoDto } from './dto/crear-camposanto.dto';
 import { CrearBloqueDto } from './dto/crear-bloque.dto';
 import { ConfirmarPagoDto } from './dto/confirmar-pago.dto';
+import { CrearPredioDto } from './dto/crear-predio.dto';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CrearExhumacionDto } from '../exhumaciones/dto/crear-exhumacion.dto';
 import { ExhumacionesService } from '../exhumaciones/exhumaciones.service';
 
@@ -114,8 +117,21 @@ export class CatastroController {
 
   // Creación dinámica de bloques/mausoleos dibujados sobre el mapa
   @Post('bloques')
+  @UseGuards(RolesGuard)
+  @Roles('ADMINISTRADOR', 'CATASTRO')
   crearBloque(@Body() datos: CrearBloqueDto) {
     return this.catastroService.crearBloque(datos);
+  }
+
+  /**
+   * Alta de mausoleos familiares o bloques perpetuos con polígono GeoJSON.
+   * Solo Administrador y Catastro; genera la grilla completa de nichos.
+   */
+  @Post('predios')
+  @UseGuards(RolesGuard)
+  @Roles('ADMINISTRADOR', 'CATASTRO')
+  crearPredio(@Body() datos: CrearPredioDto) {
+    return this.catastroService.crearPredio(datos);
   }
 
   // Buscador de difuntos por apellido o nombre

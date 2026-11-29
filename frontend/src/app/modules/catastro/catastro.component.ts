@@ -105,7 +105,8 @@ interface FormularioBloque {
   codigo_lote: string;
   filas: number;
   columnas: number;
-  tipo_espacio_default: 'Nicho' | 'Mausoleo';
+  tipo: 'Mausoleo' | 'Perpetuo';
+  familia_titular: string;
 }
 
 /** Notificación municipal emitida para el nicho seleccionado. */
@@ -954,6 +955,12 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     return rol === 'ADMINISTRADOR' || rol === 'RECAUDADOR';
   }
 
+  /** Dibujar predios: Administrador y Catastro. */
+  get puedeCrearBloque(): boolean {
+    const rol = this.rolActual();
+    return rol === 'ADMINISTRADOR' || rol === 'CATASTRO';
+  }
+
   /** Notificación más reciente de ese número (1ra o 2da). */
   notificacionDe(numero: number): NotificacionNicho | null {
     return (
@@ -1743,7 +1750,8 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
       codigo_lote: '',
       filas: 1,
       columnas: 1,
-      tipo_espacio_default: 'Nicho',
+      tipo: 'Mausoleo',
+      familia_titular: '',
     };
   }
 
@@ -1852,6 +1860,10 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
 
   /** Activa el modo de dibujo por clics sobre el mapa satelital. */
   activarDibujo(): void {
+    if (!this.puedeCrearBloque) {
+      return;
+    }
+
     this.modalEdicionAbierto = false;
     this.cerrarPanel();
 
@@ -1958,17 +1970,26 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     this.errorBloque = '';
 
     this.http
-      .post<{ bloque?: { id: string } }>(`${API_URL}/catastro/bloques`, {
-        codigo_lote: codigo,
-        filas,
-        columnas,
-        tipo_espacio_default: formulario.tipo_espacio_default,
-        estado: 'Libre',
-        coordenadas: this.puntosDibujo.map((punto) => [punto.lng, punto.lat]),
-      })
+      .post<{ predio?: { id: string }; bloque?: { id: string } }>(
+        `${API_URL}/catastro/predios`,
+        {
+          codigo_lote: codigo,
+          tipo: formulario.tipo,
+          familia_titular: formulario.familia_titular.trim() || undefined,
+          filas,
+          columnas,
+          estado: 'Libre',
+          poligono: {
+            type: 'Polygon',
+            coordinates: [
+              this.puntosDibujo.map((punto) => [punto.lng, punto.lat]),
+            ],
+          },
+        },
+      )
       .subscribe({
         next: (respuesta) => {
-          const predioId = respuesta?.bloque?.id;
+          const predioId = respuesta?.predio?.id ?? respuesta?.bloque?.id;
           this.guardandoBloque = false;
           this.cancelarDibujo();
           this.recargarCapas(() => {

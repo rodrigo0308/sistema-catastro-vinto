@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { PredioNicho } from './Entities/predio_nicho.entity';
 import { Nicho } from './Entities/nicho.entity';
 import { RegistrarDifuntoDto } from './dto/registrar-difunto.dto';
@@ -13,6 +13,7 @@ import { ActualizarNichoDto } from './dto/actualizar-nicho.dto';
 import { CrearCamposantoDto } from './dto/crear-camposanto.dto';
 import { CrearBloqueDto } from './dto/crear-bloque.dto';
 import { ConfirmarPagoDto } from './dto/confirmar-pago.dto';
+import { CrearPredioDto } from './dto/crear-predio.dto';
 import { NotificacionesService } from '../notificaciones/notificaciones.service';
 
 /** Predio base que agrupa los sitios en tierra cuando no se indica otro. */
@@ -39,6 +40,7 @@ export class CatastroService {
     private readonly predioRepository: Repository<PredioNicho>,
     @InjectRepository(Nicho)
     private readonly nichoRepository: Repository<Nicho>,
+    private readonly dataSource: DataSource,
     private readonly notificacionesService: NotificacionesService,
   ) {}
 
@@ -589,67 +591,109 @@ export class CatastroService {
   }
 
   /**
-   * Crea un bloque/mausoleo a partir del polígono dibujado en el geovisor y
-   * genera su matriz inicial de nichos en estado Libre (filas x columnas).
+   * Alias del alta de predios para el dibujo anterior del geovisor, que
+   * enviaba solo el anillo de coordenadas.
    */
   async crearBloque(datos: CrearBloqueDto) {
-    const codigo = datos.codigo_lote.trim();
-    const existente = await this.predioRepository.findOne({
-      where: { codigo_lote: codigo },
+    return this.crearPredio({
+      codigo_lote: datos.codigo_lote,
+      tipo: datos.tipo_espacio_default === 'Mausoleo' ? 'Mausoleo' : 'Perpetuo',
+      filas: datos.filas,
+      columnas: datos.columnas,
+      coordenadas: datos.coordenadas,
+      estado: datos.estado,
     });
+  }
 
-    if (existente) {
-      throw new ConflictException(
-        `Ya existe un bloque con el código ${codigo}.`,
+  /**
+   * Alta transaccional de un mausoleo familiar o bloque perpetuo dibujado en
+   * el geovisor: inserta el polígono GeoJSON (SRID 4326) en predio_nicho y
+   * genera automáticamente su grilla de filas x columnas en estado Libre.
+   */
+  async crearPredio(datos: CrearPredioDto) {
+    const codigo = datos.codigo_lote.trim();
+    const coordenadas =
+      datos.poligono?.coordinates?.[0] ?? datos.coordenadas ?? [];
+
+    if (coordenadas.length === 0) {
+      throw new BadRequestException(
+        'Dibuje el polígono del predio antes de guardarlo.',
       );
     }
 
-    const anillo = this.normalizarAnillo(datos.coordenadas);
-
-    const [predio] = await this.predioRepository.query(
-      `INSERT INTO predio_nicho (codigo_lote, estado, poligono)
-       VALUES ($1, $2, ST_SetSRID(ST_GeomFromGeoJSON($3), 4326))
-       RETURNING id, codigo_lote, estado`,
-      [
-        codigo,
-        datos.estado ?? 'Libre',
-        JSON.stringify({ type: 'Polygon', coordinates: [anillo] }),
-      ],
+    const anillo = this.normalizarAnillo(coordenadas);
+    const filas = Math.min(
+      200,
+      Math.max(1, Math.trunc(Number(datos.filas))),
     );
+    const columnas = Math.min(
+      200,
+      Math.max(1, Math.trunc(Number(datos.columnas))),
+    );
+    const tipoPredio = datos.tipo === 'Mausoleo' ? 'Mausoleo' : 'Bloque';
+    const tipoNicho = datos.tipo === 'Mausoleo' ? 'Mausoleo' : 'Nicho';
+    const familia = (datos.familia_titular ?? '').trim() || null;
 
-    const filas = Math.max(1, Math.trunc(Number(datos.filas)));
-    const columnas = Math.max(1, Math.trunc(Number(datos.columnas)));
-    const tipo = datos.tipo_espacio_default ?? 'Nicho';
-    const nichos: Nicho[] = [];
+    return this.dataSource.transaction(async (manager) => {
+      const existente = await manager
+        .getRepository(PredioNicho)
+        .findOne({ where: { codigo_lote: codigo } });
 
-    for (let fila = 1; fila <= filas; fila++) {
-      for (let columna = 1; columna <= columnas; columna++) {
-        nichos.push(
-          this.nichoRepository.create({
-            predio_id: predio.id,
-            fila,
-            columna,
-            estado: 'Libre',
-            tipo_espacio: tipo,
-            es_perpetuo: false,
-          }),
+      if (existente) {
+        throw new ConflictException(
+          `Ya existe un predio con el código ${codigo}.`,
         );
       }
-    }
 
-    await this.nichoRepository.save(nichos);
+      const [predio] = await manager.query(
+        `INSERT INTO predio_nicho
+           (codigo_lote, estado, poligono, tipo_espacio, familia_titular)
+         VALUES ($1, $2, ST_SetSRID(ST_GeomFromGeoJSON($3), 4326), $4, $5)
+         RETURNING id, codigo_lote, estado, tipo_espacio, familia_titular`,
+        [
+          codigo,
+          datos.estado ?? 'Libre',
+          JSON.stringify({ type: 'Polygon', coordinates: [anillo] }),
+          tipoPredio,
+          familia,
+        ],
+      );
 
-    return {
-      bloque: {
+      const nichos: Nicho[] = [];
+      for (let fila = 1; fila <= filas; fila++) {
+        for (let columna = 1; columna <= columnas; columna++) {
+          nichos.push(
+            manager.getRepository(Nicho).create({
+              predio_id: predio.id,
+              fila,
+              columna,
+              estado: 'Libre',
+              tipo_espacio: tipoNicho,
+              es_perpetuo: false,
+            }),
+          );
+        }
+      }
+
+      await manager.getRepository(Nicho).save(nichos);
+
+      const predioPlano = {
         id: predio.id,
         codigo_lote: predio.codigo_lote,
         estado: predio.estado ?? datos.estado ?? 'Libre',
-      },
-      filas,
-      columnas,
-      tipo_espacio_default: tipo,
-      nichos_creados: nichos.length,
-    };
+        tipo_espacio: predio.tipo_espacio ?? tipoPredio,
+        familia_titular: predio.familia_titular ?? familia,
+      };
+
+      return {
+        predio: predioPlano,
+        bloque: predioPlano,
+        filas,
+        columnas,
+        tipo: datos.tipo,
+        nichos_creados: nichos.length,
+      };
+    });
   }
 
   /**

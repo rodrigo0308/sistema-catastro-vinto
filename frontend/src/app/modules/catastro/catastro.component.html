@@ -7,11 +7,12 @@
         <button
             type="button"
             class="btn-nuevo-bloque"
+            *ngIf="puedeCrearBloque"
             (click)="activarDibujo()"
             [disabled]="modoDibujo"
-            title="Dibujar un nuevo bloque o mausoleo sobre el mapa"
+            title="Dibujar un nuevo mausoleo o bloque sobre el mapa"
         >
-            + Agregar Bloque / Mausoleo
+            + Nuevo Mausoleo / Bloque
         </button>
     </div>
 
@@ -514,12 +515,18 @@
                             placeholder="Ej: Mausoleo 12-B" autocomplete="off">
                     </div>
                     <div class="form-group">
-                        <label for="bloque-tipo">Tipo de Espacio</label>
+                        <label for="bloque-tipo">Tipo de Predio</label>
                         <select id="bloque-tipo" class="form-control"
-                            [(ngModel)]="formularioBloque.tipo_espacio_default">
-                            <option value="Nicho">Nicho</option>
-                            <option value="Mausoleo">Mausoleo</option>
+                            [(ngModel)]="formularioBloque.tipo">
+                            <option value="Mausoleo">Mausoleo Familiar</option>
+                            <option value="Perpetuo">Bloque Perpetuo Municipal</option>
                         </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="bloque-familia">Familia Titular / Sector</label>
+                        <input id="bloque-familia" type="text" class="form-control"
+                            [(ngModel)]="formularioBloque.familia_titular"
+                            placeholder="Ej: Familia Quispe / Sector Norte" autocomplete="off">
                     </div>
                     <div class="form-group">
                         <label for="bloque-filas">Número de Filas</label>
