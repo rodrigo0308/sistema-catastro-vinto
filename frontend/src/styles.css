@@ -83,3 +83,35 @@
 .notif-lista li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .aviso-notif-faltante{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:8px 10px;font-size:.78rem;margin:8px 0}
 .notif-vacio{color:#64748b;font-size:.78rem}
+/* ---------- Bitácora de auditoría (solo ADMINISTRADOR) ---------- */
+.auditoria-container{display:flex;flex-direction:column;gap:14px}
+.aud-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.aud-header h3{margin:0 0 4px;color:#12306b;font-size:1.15rem}
+.aud-header p{margin:0;color:#64748b;font-size:.83rem}
+.aud-total{display:flex;flex-direction:column;align-items:flex-end;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:8px 14px}
+.aud-total-numero{font-size:1.3rem;font-weight:700;color:#12306b;line-height:1.1}
+.aud-total-etiqueta{font-size:.72rem;color:#475569}
+.aud-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px}
+.aud-campo{display:flex;flex-direction:column;gap:4px;min-width:130px}
+.aud-campo label{font-size:.72rem;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.03em}
+.aud-campo input,.aud-campo select{padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.82rem;font-family:inherit;background:#fff;color:#1e293b}
+.aud-acciones{display:flex;gap:8px;margin-left:auto}
+.aud-btn{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:8px 14px;font-size:.8rem;font-weight:600;cursor:pointer}
+.aud-btn-primario{border-color:#12306b;background:#12306b;color:#fff}
+.aud-error{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:10px 14px;font-size:.83rem}
+.aud-tabla-contenedor{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:auto}
+.aud-tabla{width:100%;border-collapse:collapse;font-size:.8rem;min-width:960px}
+.aud-tabla thead th{background:#f8fafc;color:#475569;text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;padding:10px 12px;border-bottom:1px solid #e2e8f0;white-space:nowrap}
+.aud-tabla tbody td{padding:9px 12px;border-bottom:1px solid #f1f5f9;color:#334155;vertical-align:top}
+.aud-tabla tbody td strong{display:block;color:#12306b;font-size:.82rem}
+.aud-tabla tbody td small{display:block;color:#64748b;font-size:.72rem}
+.aud-fecha{white-space:nowrap;color:#475569}
+.aud-ruta{max-width:220px;word-break:break-all}
+.aud-registro-id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem;color:#475569;max-width:120px;word-break:break-all}
+.aud-detalle{max-width:300px;color:#475569;font-size:.75rem}
+.aud-ip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem;color:#64748b;white-space:nowrap}
+.aud-metodo{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:700;letter-spacing:.03em;background:#e2e8f0;color:#334155}
+.aud-metodo-post{background:#dcfce7;color:#166534}
+.aud-metodo-patch,.aud-metodo-put{background:#fef3c7;color:#92400e}
+.aud-metodo-delete{background:#fee2e2;color:#991b1b}
+.aud-vacio{text-align:center;color:#64748b;padding:22px 12px}

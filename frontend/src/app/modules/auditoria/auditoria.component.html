@@ -1,0 +1,98 @@
+<div class="auditoria-container">
+    <div class="aud-header">
+        <div>
+            <h3>Bitácora de Auditoría</h3>
+            <p>Registro automático de operaciones críticas del sistema — fiscalización municipal</p>
+        </div>
+        <div class="aud-total">
+            <span class="aud-total-numero">{{ total }}</span>
+            <span class="aud-total-etiqueta">evento(s) encontrados</span>
+        </div>
+    </div>
+
+    <div class="aud-filtros">
+        <div class="aud-campo">
+            <label for="aud-desde">Desde</label>
+            <input id="aud-desde" type="date" [(ngModel)]="fechaDesde" name="aud-desde">
+        </div>
+
+        <div class="aud-campo">
+            <label for="aud-hasta">Hasta</label>
+            <input id="aud-hasta" type="date" [(ngModel)]="fechaHasta" name="aud-hasta">
+        </div>
+
+        <div class="aud-campo">
+            <label for="aud-usuario">Usuario</label>
+            <input id="aud-usuario" type="text" [(ngModel)]="usuario" name="aud-usuario"
+                placeholder="Nombre de usuario" autocomplete="off">
+        </div>
+
+        <div class="aud-campo">
+            <label for="aud-modulo">Módulo</label>
+            <select id="aud-modulo" [(ngModel)]="modulo" name="aud-modulo">
+                <option value="">Todos</option>
+                <option *ngFor="let opcion of modulos" [value]="opcion">{{ opcion }}</option>
+            </select>
+        </div>
+
+        <div class="aud-campo">
+            <label for="aud-metodo">Método</label>
+            <select id="aud-metodo" [(ngModel)]="metodo" name="aud-metodo">
+                <option value="">Todos</option>
+                <option *ngFor="let opcion of metodos" [value]="opcion">{{ opcion }}</option>
+            </select>
+        </div>
+
+        <div class="aud-acciones">
+            <button type="button" class="aud-btn aud-btn-primario" (click)="cargar()">Aplicar filtros</button>
+            <button type="button" class="aud-btn" (click)="limpiarFiltros()">Limpiar</button>
+        </div>
+    </div>
+
+    <div class="aud-error" *ngIf="error">{{ error }}</div>
+
+    <div class="aud-tabla-contenedor">
+        <table class="aud-tabla">
+            <thead>
+                <tr>
+                    <th>Fecha y hora</th>
+                    <th>Usuario</th>
+                    <th>Operación</th>
+                    <th>Módulo / entidad</th>
+                    <th>Registro</th>
+                    <th>Detalle</th>
+                    <th>IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let registro of registros">
+                    <td class="aud-fecha">{{ formatearFecha(registro.fechaHora) }}</td>
+                    <td>
+                        <strong>{{ registro.nombreUsuario || 'Sistema' }}</strong>
+                        <small *ngIf="registro.rol">{{ registro.rol }}</small>
+                    </td>
+                    <td>
+                        <span class="aud-metodo" [ngClass]="'aud-metodo-' + registro.metodo.toLowerCase()">
+                            {{ registro.metodo }}
+                        </span>
+                        <small class="aud-ruta">{{ registro.ruta }}</small>
+                    </td>
+                    <td>{{ registro.entidad || '—' }}</td>
+                    <td class="aud-registro-id">{{ registro.registroId || '—' }}</td>
+                    <td class="aud-detalle">{{ resumenDetalle(registro.detalle) }}</td>
+                    <td class="aud-ip">{{ registro.ip || '—' }}</td>
+                </tr>
+
+                <tr *ngIf="cargando">
+                    <td colspan="7" class="aud-vacio">Cargando bitácora...</td>
+                </tr>
+
+                <tr *ngIf="!cargando && registros.length === 0">
+                    <td colspan="7" class="aud-vacio">
+                        No hay eventos registrados con los filtros seleccionados.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>

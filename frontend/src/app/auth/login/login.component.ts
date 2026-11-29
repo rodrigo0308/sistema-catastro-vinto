@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../auth.service';
 
 @Component({
@@ -20,12 +20,18 @@ export class LoginComponent {
     private readonly fb: FormBuilder,
     private readonly authService: AuthService,
     private readonly router: Router,
+    private readonly route: ActivatedRoute,
   ) {
     // Inicializamos el formulario con validaciones obligatorias
     this.loginForm = this.fb.group({
       nombreUsuario: ['', Validators.required],
       contrasena: ['', Validators.required]
     });
+
+    // Aviso enviado por el interceptor cuando el token expira o es inválido.
+    if (this.route.snapshot.queryParamMap.get('sesionExpirada') === '1') {
+      this.error = 'Su sesión expiró por inactividad. Inicie sesión nuevamente.';
+    }
   }
 
   iniciarSesion(): void {
@@ -46,6 +52,14 @@ export class LoginComponent {
       },
       error: (err) => {
         this.cargando = false;
+
+        if (err?.status === 429) {
+          // El interceptor ya muestra la alerta de rate limiting.
+          this.error =
+            'Demasiados intentos de acceso. Espere un minuto antes de volver a intentarlo.';
+          return;
+        }
+
         this.error =
           err?.status === 401
             ? 'Acceso Denegado'

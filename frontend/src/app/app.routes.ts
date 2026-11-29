@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { LoginComponent } from './auth/login/login.component';
 import { authGuard } from './auth/auth.guard';
+import { roleGuard } from './auth/role.guard';
 import { DashboardComponent } from './layout/dashboard/dashboard.component';
 import { CatastroComponent } from './modules/catastro/catastro.component';
 import { RecaudacionComponent } from './modules/recaudacion/recaudacion.component';
@@ -9,6 +10,7 @@ import { CamposantosComponent } from './modules/camposantos/camposantos.componen
 import { NotificacionesComponent } from './modules/notificaciones/notificaciones.component';
 import { ExhumacionesComponent } from './modules/exhumaciones/exhumaciones.component';
 import { GestionCuentasComponent } from './modules/usuarios/gestion-cuentas.component';
+import { AuditoriaComponent } from './modules/auditoria/auditoria.component';
 import { PortalPublicoComponent } from './publico/portal-publico.component';
 
 export const routes: Routes = [
@@ -26,7 +28,20 @@ export const routes: Routes = [
       { path: 'camposantos', component: CamposantosComponent },
       { path: 'exhumaciones', component: ExhumacionesComponent },
       { path: 'notificaciones', component: NotificacionesComponent },
-      { path: 'usuarios', component: GestionCuentasComponent },
+      {
+        // Solo el administrador puede gestionar cuentas.
+        path: 'usuarios',
+        component: GestionCuentasComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMINISTRADOR'] },
+      },
+      {
+        // Bitácora de auditoría: fiscalización exclusiva del administrador.
+        path: 'auditoria',
+        component: AuditoriaComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMINISTRADOR'] },
+      },
     ],
   },
 ];
