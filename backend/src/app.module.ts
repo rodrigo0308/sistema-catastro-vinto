@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -11,17 +14,38 @@ import { NotificacionesModule } from './notificaciones/notificaciones.module';
 
 @Module({
   imports: [
-    // Configuración de conexión a PostgreSQL/PostGIS
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      host: 'localhost',
-      port: 5433, // El puerto que mapeamos en Docker
-      username: 'postgres',
-      password: 'supersecretpassword', // La contraseña del docker-compose
-      database: 'catastro_vinto',
-      autoLoadEntities: true,
-      synchronize: true, // Útil para desarrollo (crea las tablas automáticamente)
+    // Lectura de .env (global: disponible en cualquier servicio vía ConfigService).
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['.env'],
     }),
+
+    // Límite general: 100 peticiones por minuto por IP para toda la API.
+    // Los endpoints sensibles (login) se endurecen con @Throttle().
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ttl: 60000,
+        limit: 100,
+      },
+    ]),
+
+    // Conexión a PostgreSQL/PostGIS desde variables de entorno.
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'postgres' as const,
+        host: config.get<string>('DB_HOST') ?? 'localhost',
+        port: Number(config.get<string>('DB_PORT') ?? 5433),
+        username: config.get<string>('DB_USERNAME') ?? 'postgres',
+        password: config.get<string>('DB_PASSWORD') ?? 'supersecretpassword',
+        database: config.get<string>('DB_DATABASE') ?? 'catastro_vinto',
+        autoLoadEntities: true,
+        // Solo desarrollo: en producción el esquema se migra explícitamente.
+        synchronize: (config.get<string>('DB_SYNCHRONIZE') ?? 'true') === 'true',
+      }),
+    }),
+
     AuthModule,
     UsuariosModule,
     CatastroModule,
@@ -30,6 +54,13 @@ import { NotificacionesModule } from './notificaciones/notificaciones.module';
     TributarioModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Guard global de rate limiting (HTTP 429 al superar el límite).
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}
