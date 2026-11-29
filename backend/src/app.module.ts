@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { CatastroModule } from './catastro/catastro.module';
 import { TributarioModule } from './tributario/tributario.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
+import { ExhumacionesModule } from './exhumaciones/exhumaciones.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     AuthModule,
     UsuariosModule,
     CatastroModule,
+    ExhumacionesModule,
     TributarioModule,
   ],
   controllers: [AppController],

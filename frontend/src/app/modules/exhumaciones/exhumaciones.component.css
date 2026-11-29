@@ -1,0 +1,31 @@
+.exhumaciones-container{padding:4px;color:#0f172a}
+.header{margin-bottom:18px}
+.header h3{margin:0 0 4px;font-size:1.35rem;color:#12306b}
+.header p{margin:0;color:#64748b;font-size:.88rem}
+.filtros-estado{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.filtros-estado button{display:inline-flex;align-items:center;gap:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:8px 16px;font-size:.84rem;font-weight:600;cursor:pointer}
+.filtros-estado button.activo{background:#12306b;border-color:#12306b;color:#fff}
+.contador{background:#e2e8f0;color:#334155;border-radius:999px;padding:1px 8px;font-size:.72rem}
+.filtros-estado button.activo .contador{background:rgba(255,255,255,.22);color:#fff}
+.contador.alerta{background:#fef3c7;color:#92400e}
+.barra-busqueda{display:flex;gap:10px;margin-bottom:14px}
+.input-busqueda{flex:1;padding:10px 14px;border-radius:10px;border:1px solid #cbd5e1;font-size:.88rem;outline:none}
+.btn-limpiar{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:10px 16px;cursor:pointer;color:#475569;font-size:.85rem}
+.tabla-contenedor{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:auto;box-shadow:0 8px 24px rgba(15,23,42,.05)}
+.tabla-exhumaciones{width:100%;border-collapse:collapse;font-size:.86rem}
+.tabla-exhumaciones th{text-align:left;background:#f1f5f9;color:#334155;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;padding:12px 14px;white-space:nowrap}
+.tabla-exhumaciones td{padding:12px 14px;border-top:1px solid #eef2f7;vertical-align:top}
+.tabla-exhumaciones td small{display:block;color:#64748b;font-size:.76rem;margin-top:3px}
+.celda-motivo{max-width:260px}
+.badge-estado{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.badge-estado .punto{width:8px;height:8px;border-radius:50%}
+.badge-estado.pendiente{background:#fef3c7;color:#92400e}
+.badge-estado.pendiente .punto{background:#f59e0b}
+.badge-estado.ejecutada{background:#dcfce7;color:#166534}
+.badge-estado.ejecutada .punto{background:#22c55e}
+.acciones{white-space:nowrap}
+.btn-accion{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 11px;font-size:.76rem;font-weight:600;cursor:pointer}
+.btn-ejecutar{border-color:#86efac;color:#15803d}
+.btn-accion:disabled{opacity:.45;cursor:not-allowed}
+.texto-ejecutada{color:#64748b;font-size:.78rem;display:inline-block;max-width:190px}
+.sin-datos{text-align:center;color:#64748b;padding:26px 14px!important}

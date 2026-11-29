@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -17,6 +18,12 @@ import { ActualizarNichoDto } from './dto/actualizar-nicho.dto';
 import { CrearCamposantoDto } from './dto/crear-camposanto.dto';
 import { CrearBloqueDto } from './dto/crear-bloque.dto';
 import { ConfirmarPagoDto } from './dto/confirmar-pago.dto';
+import { CrearExhumacionDto } from '../exhumaciones/dto/crear-exhumacion.dto';
+import { ExhumacionesService } from '../exhumaciones/exhumaciones.service';
+
+interface SolicitudAutenticada {
+  user?: { id: string; nombreUsuario: string; rol: string };
+}
 
 /**
  * Geovisor de catastro. Todos los endpoints requieren JWT válido.
@@ -24,7 +31,10 @@ import { ConfirmarPagoDto } from './dto/confirmar-pago.dto';
 @Controller('catastro')
 @UseGuards(AuthGuard('jwt'))
 export class CatastroController {
-  constructor(private readonly catastroService: CatastroService) {}
+  constructor(
+    private readonly catastroService: CatastroService,
+    private readonly exhumacionesService: ExhumacionesService,
+  ) {}
 
   // Criterios de Aceptación 1 y 2: Endpoint protegido que retorna el GeoJSON
   @Get('mapa')
@@ -66,6 +76,23 @@ export class CatastroController {
     @Body() datos: ActualizarNichoDto,
   ) {
     return this.catastroService.actualizarNicho(id, datos);
+  }
+
+  /**
+   * Orden de exhumación desde el geovisor: registra el trámite y libera el
+   * nicho en la misma transacción.
+   */
+  @Post('nichos/:id/exhumar')
+  exhumar(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() datos: CrearExhumacionDto,
+    @Req() solicitud: SolicitudAutenticada,
+  ) {
+    return this.exhumacionesService.crearDesdeNicho(
+      id,
+      datos,
+      solicitud.user?.id ?? '',
+    );
   }
 
   // Alertas de vencimiento, mora y control de contratos

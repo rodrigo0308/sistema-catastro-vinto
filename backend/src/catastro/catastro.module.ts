@@ -5,9 +5,10 @@ import { CatastroController } from './catastro.controller';
 import { PublicoController } from './publico.controller';
 import { PredioNicho } from './Entities/predio_nicho.entity';
 import { Nicho } from './Entities/nicho.entity';
+import { ExhumacionesModule } from '../exhumaciones/exhumaciones.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([PredioNicho, Nicho])],
+  imports: [TypeOrmModule.forFeature([PredioNicho, Nicho]), ExhumacionesModule],
   controllers: [CatastroController, PublicoController],
   providers: [CatastroService],
 })

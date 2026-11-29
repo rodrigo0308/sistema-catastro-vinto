@@ -1,0 +1,163 @@
+<div class="exhumaciones-container">
+    <div class="header">
+        <div>
+            <h3>Exhumaciones</h3>
+            <p>Órdenes emitidas desde el geovisor, ubicación de origen y ejecución en campo</p>
+        </div>
+    </div>
+
+    <div class="alerta-exito" *ngIf="mensajeExito">
+        <strong>{{ mensajeExito }}</strong>
+        <button type="button" class="btn-cerrar-alerta" (click)="mensajeExito = ''">&times;</button>
+    </div>
+
+    <div class="error-msg" *ngIf="error">{{ error }}</div>
+
+    <div class="filtros-estado" role="tablist">
+        <button type="button" role="tab" [class.activo]="filtroEstado === 'TODAS'"
+            [attr.aria-selected]="filtroEstado === 'TODAS'" (click)="cambiarFiltro('TODAS')">
+            Todas <span class="contador">{{ exhumaciones.length }}</span>
+        </button>
+        <button type="button" role="tab" [class.activo]="filtroEstado === 'PENDIENTE'"
+            [attr.aria-selected]="filtroEstado === 'PENDIENTE'" (click)="cambiarFiltro('PENDIENTE')">
+            Pendientes <span class="contador alerta">{{ totalPendientes }}</span>
+        </button>
+        <button type="button" role="tab" [class.activo]="filtroEstado === 'EJECUTADA'"
+            [attr.aria-selected]="filtroEstado === 'EJECUTADA'" (click)="cambiarFiltro('EJECUTADA')">
+            Ejecutadas <span class="contador">{{ totalEjecutadas }}</span>
+        </button>
+    </div>
+
+    <div class="barra-busqueda">
+        <input type="text" class="input-busqueda" [(ngModel)]="busqueda" name="busqueda-exhumaciones"
+            placeholder="Buscar por difunto, cédula, bloque, N° de acta o motivo..."
+            autocomplete="off" aria-label="Buscar exhumación">
+
+        <button type="button" class="btn-limpiar" *ngIf="busqueda || filtroEstado !== 'TODAS'"
+            (click)="limpiarBusqueda()">Limpiar</button>
+    </div>
+
+    <div class="tabla-contenedor">
+        <table class="tabla-exhumaciones">
+            <thead>
+                <tr>
+                    <th>Difunto</th>
+                    <th>Ubicación de origen</th>
+                    <th>Motivo y fechas</th>
+                    <th>Acta</th>
+                    <th>Estado</th>
+                    <th>Responsables</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let fila of exhumacionesFiltradas">
+                    <td>
+                        <strong>{{ fila.difunto_nombre }}</strong>
+                        <small *ngIf="fila.difunto_cedula">C.I. {{ fila.difunto_cedula }}</small>
+                    </td>
+                    <td>
+                        {{ ubicacion(fila) }}
+                        <small *ngIf="fila.contrato_estado">
+                            Contrato previo: {{ fila.contrato_estado }}
+                            <span *ngIf="fila.monto_contrato_bs !== null">
+                                · {{ formatearMonto(fila.monto_contrato_bs) }}
+                            </span>
+                        </small>
+                    </td>
+                    <td class="celda-motivo">
+                        {{ fila.motivo }}
+                        <small>Solicitud: {{ formatearFecha(fila.fecha_solicitud) }}</small>
+                        <small *ngIf="fila.fecha_ejecucion">
+                            Ejecución: {{ formatearFecha(fila.fecha_ejecucion) }}
+                        </small>
+                    </td>
+                    <td>{{ fila.numero_acta || '—' }}</td>
+                    <td>
+                        <span class="badge-estado" [class.pendiente]="fila.estado === 'PENDIENTE'"
+                            [class.ejecutada]="fila.estado === 'EJECUTADA'">
+                            <span class="punto"></span>
+                            {{ fila.estado === 'PENDIENTE' ? 'Pendiente' : 'Ejecutada' }}
+                        </span>
+                    </td>
+                    <td>
+                        <small>Solicitó: {{ fila.responsable_solicitud || '—' }}</small>
+                        <small *ngIf="fila.responsable_ejecucion">
+                            Ejecutó: {{ fila.responsable_ejecucion }}
+                        </small>
+                    </td>
+                    <td class="acciones">
+                        <button type="button" class="btn-accion btn-ejecutar"
+                            *ngIf="fila.estado === 'PENDIENTE'"
+                            [disabled]="!puedeEjecutar"
+                            [title]="puedeEjecutar ? 'Confirmar la exhumación física en campo' : 'Solo Administrador o Panteonero'"
+                            (click)="abrirEjecucion(fila)">
+                            Marcar como Ejecutada
+                        </button>
+                        <span class="texto-ejecutada" *ngIf="fila.estado === 'EJECUTADA'">
+                            {{ fila.observaciones_ejecucion || 'Trámite concluido' }}
+                        </span>
+                    </td>
+                </tr>
+
+                <tr *ngIf="!cargando && exhumacionesFiltradas.length === 0">
+                    <td colspan="7" class="sin-datos">
+                        {{ exhumaciones.length === 0
+                            ? 'Todavía no se registraron exhumaciones.'
+                            : 'No se encontraron exhumaciones con ese criterio.' }}
+                    </td>
+                </tr>
+
+                <tr *ngIf="cargando">
+                    <td colspan="7" class="sin-datos">Cargando exhumaciones...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Confirmación de ejecución en campo -->
+    <div class="modal-backdrop" *ngIf="modalEjecucionAbierto" (click)="cerrarEjecucion()">
+        <div class="modal" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <div>
+                    <h4>Confirmar Exhumación Ejecutada</h4>
+                    <small *ngIf="exhumacionSeleccionada as fila">
+                        {{ fila.difunto_nombre }} — Bloque {{ fila.bloque_codigo }},
+                        Fila {{ fila.fila }}, Columna {{ fila.columna }}
+                    </small>
+                </div>
+                <button type="button" class="btn-cerrar-modal" (click)="cerrarEjecucion()">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="fecha-ejecucion">Fecha de ejecución en campo</label>
+                    <input id="fecha-ejecucion" type="date" class="form-control" [(ngModel)]="fechaEjecucion">
+                </div>
+
+                <div class="form-group">
+                    <label for="acta-ejecucion">N° de Acta (opcional)</label>
+                    <input id="acta-ejecucion" type="text" class="form-control"
+                        [(ngModel)]="numeroActaEjecucion" placeholder="Ej: ACT-EXH-045/2026" autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label for="obs-ejecucion">Observaciones de campo (opcional)</label>
+                    <textarea id="obs-ejecucion" rows="3" class="form-control"
+                        [(ngModel)]="observacionesEjecucion"
+                        placeholder="Ej: Restos entregados a la familia, nicho sellado"></textarea>
+                </div>
+
+                <div class="error-modal" *ngIf="errorEjecucion">{{ errorEjecucion }}</div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-secundario" (click)="cerrarEjecucion()">Cancelar</button>
+                <button type="button" class="btn-modal-primario" (click)="confirmarEjecucion()"
+                    [disabled]="ejecutando">
+                    {{ ejecutando ? 'Guardando...' : 'Confirmar Ejecución' }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
