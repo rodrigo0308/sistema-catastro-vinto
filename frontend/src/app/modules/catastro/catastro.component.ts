@@ -60,6 +60,7 @@ interface Nicho {
   columna: number;
   nombre_difunto: string | null;
   apellido_difunto: string | null;
+  cedula_difunto?: string | null;
   solicitante: string | null;
   resolucion: string | null;
   estado: EstadoNicho;
@@ -84,6 +85,7 @@ interface FormularioNicho {
   apellido_paterno: string;
   apellido_materno: string;
   nombres: string;
+  cedula_difunto: string;
   fecha_defuncion: string;
   solicitante: string;
   telefono_solicitante: string;
@@ -252,6 +254,19 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
   gruposCaras: GrupoCaras[] = [];
   grupoCarasSeleccionado: GrupoCaras | null = null;
   caraActiva: 'Norte' | 'Sud' = 'Norte';
+
+  // Vista del panel: grilla tipo Excel o listado detallado de difuntos
+  vistaPanel: 'GRILLA' | 'DIFUNTOS' = 'GRILLA';
+  vistaSeccion: 'GRILLA' | 'DIFUNTOS' = 'GRILLA';
+  busquedaDifuntos = '';
+  busquedaDifuntosSeccion = '';
+
+  // Orden de exhumación desde el detalle de un nicho ocupado
+  modalExhumacionAbierto = false;
+  motivoExhumacion = '';
+  actaExhumacion = '';
+  exhumando = false;
+  errorExhumacion = '';
 
   /** Ubicación de cada sección dentro del esquema de su planta. */
   private readonly AREAS_BLOQUE_5: Record<string, string> = {
@@ -759,6 +774,133 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
       grupo.caras.find((cara) => cara.lado === 'Norte') ?? grupo.caras[0];
     this.caraActiva = norte.lado;
     this.abrirBloque(norte.id);
+  }
+
+  // ---------- Lista de difuntos y órdenes de exhumación ----------
+
+  /** Difuntos (nichos no libres) del bloque abierto, ya filtrados. */
+  get difuntosPanel(): Nicho[] {
+    return this.filtrarDifuntos(this.panel?.nichos ?? [], this.busquedaDifuntos);
+  }
+
+  /** Difuntos de la sección del Bloque 5 abierta, ya filtrados. */
+  get difuntosSeccion(): Nicho[] {
+    return this.filtrarDifuntos(
+      this.panelSeccion?.nichos ?? [],
+      this.busquedaDifuntosSeccion,
+    );
+  }
+
+  private filtrarDifuntos(nichos: Nicho[], busqueda: string): Nicho[] {
+    const termino = (busqueda ?? '').trim().toLowerCase();
+
+    return nichos
+      .filter((nicho) => nicho.estado !== 'Libre')
+      .filter((nicho) => {
+        if (!termino) {
+          return true;
+        }
+
+        const texto = [
+          nicho.nombre_difunto,
+          nicho.apellido_difunto,
+          nicho.apellido_paterno,
+          nicho.apellido_materno,
+          nicho.nombres,
+          nicho.cedula_difunto,
+          nicho.solicitante,
+          nicho.telefono_solicitante,
+          `F${nicho.fila}-C${nicho.columna}`,
+          `fila ${nicho.fila} columna ${nicho.columna}`,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+
+        return texto.includes(termino);
+      })
+      .sort((a, b) => a.fila - b.fila || a.columna - b.columna);
+  }
+
+  cambiarVistaPanel(vista: 'GRILLA' | 'DIFUNTOS'): void {
+    this.vistaPanel = vista;
+  }
+
+  cambiarVistaSeccion(vista: 'GRILLA' | 'DIFUNTOS'): void {
+    this.vistaSeccion = vista;
+  }
+
+  /** Código corto del nicho dentro del bloque (Nicho F-C). */
+  etiquetaNicho(nicho: Nicho): string {
+    return `F${nicho.fila}-C${nicho.columna}`;
+  }
+
+  /** Abre el registro del difunto desde la lista, para verlo o editarlo. */
+  abrirEdicionDifunto(nicho: Nicho): void {
+    this.seleccionarCelda(nicho);
+    this.abrirEdicion(nicho);
+  }
+
+  /** Abre el modal de confirmación de la orden de exhumación. */
+  abrirExhumacion(nicho: Nicho): void {
+    if (nicho.estado === 'Libre') {
+      return;
+    }
+
+    this.seleccionarCelda(nicho);
+    this.motivoExhumacion = '';
+    this.actaExhumacion = '';
+    this.errorExhumacion = '';
+    this.exhumando = false;
+    this.modalExhumacionAbierto = true;
+  }
+
+  cerrarExhumacion(): void {
+    this.modalExhumacionAbierto = false;
+    this.exhumando = false;
+    this.errorExhumacion = '';
+  }
+
+  /**
+   * Registra la orden (el backend finaliza el contrato y libera el nicho en una
+   * transacción) y refresca la grilla para que la celda quede en Libre.
+   */
+  confirmarExhumacion(): void {
+    const nicho = this.celdaSeleccionada;
+
+    if (!nicho) {
+      return;
+    }
+
+    const motivo = this.motivoExhumacion.trim();
+    if (motivo.length < 5) {
+      this.errorExhumacion =
+        'Indique el motivo de la exhumación (mínimo 5 caracteres).';
+      return;
+    }
+
+    this.exhumando = true;
+    this.errorExhumacion = '';
+
+    this.http
+      .post(`${API_URL}/catastro/nichos/${nicho.id}/exhumar`, {
+        motivo,
+        numero_acta: this.actaExhumacion.trim() || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.exhumando = false;
+          this.modalExhumacionAbierto = false;
+          this.refrescarNicho(nicho);
+        },
+        error: (err) => {
+          console.error('Error al registrar la exhumación:', err);
+          this.exhumando = false;
+          this.errorExhumacion =
+            err?.error?.message ??
+            'No se pudo registrar la exhumación. Verifique la conexión con el servidor.';
+        },
+      });
   }
 
   /** Alterna entre Lado Norte y Lado Sud recargando la grilla de esa cara. */
@@ -1387,6 +1529,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
       apellido_paterno: '',
       apellido_materno: '',
       nombres: '',
+      cedula_difunto: '',
       fecha_defuncion: '',
       solicitante: '',
       telefono_solicitante: '',
@@ -1425,6 +1568,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
       apellido_paterno: nicho.apellido_paterno ?? '',
       apellido_materno: nicho.apellido_materno ?? '',
       nombres: nicho.nombres ?? nicho.nombre_difunto ?? '',
+      cedula_difunto: nicho.cedula_difunto ?? '',
       fecha_defuncion: nicho.fecha_defuncion ?? '',
       solicitante: nicho.solicitante ?? '',
       telefono_solicitante: nicho.telefono_solicitante ?? '',
@@ -1477,6 +1621,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
         apellido_paterno: formulario.apellido_paterno.trim(),
         apellido_materno: formulario.apellido_materno.trim(),
         nombres: formulario.nombres.trim(),
+        cedula_difunto: formulario.cedula_difunto.trim(),
         fecha_defuncion: formulario.fecha_defuncion || null,
         solicitante: formulario.solicitante.trim(),
         telefono_solicitante: formulario.telefono_solicitante.trim(),

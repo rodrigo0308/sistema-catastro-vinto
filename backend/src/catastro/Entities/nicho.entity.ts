@@ -56,6 +56,15 @@ export class Nicho {
   @Column({ type: 'varchar', length: 255, nullable: true })
   nombres!: string | null;
 
+  /** Cédula de identidad del difunto (opcional; se usa en el listado). */
+  @Column({
+    name: 'cedula_difunto',
+    type: 'varchar',
+    length: 30,
+    nullable: true,
+  })
+  cedula_difunto!: string | null;
+
   @Column({ type: 'int', nullable: true })
   anio_defuncion!: number | null;
 

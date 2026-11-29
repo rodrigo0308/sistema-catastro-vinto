@@ -45,6 +45,11 @@ export class RegistrarDifuntoDto {
   nombres!: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  cedula_difunto?: string;
+
+  @IsOptional()
   @IsInt()
   @Min(1900)
   anio_defuncion?: number;

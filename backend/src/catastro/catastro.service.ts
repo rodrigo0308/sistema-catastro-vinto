@@ -212,6 +212,7 @@ export class CatastroService {
     nicho.nombres = nombres;
     nicho.apellido_difunto = apellidoCompleto;
     nicho.nombre_difunto = nombres;
+    nicho.cedula_difunto = this.limpiarTexto(datos.cedula_difunto);
 
     // Condiciones del contrato: el plazo es libre y el monto lo fija el
     // encargado. Si es perpetuo no hay plazo ni vencimiento.
@@ -283,6 +284,7 @@ export class CatastroService {
       apellido_materno: string | null;
       nombre_difunto: string | null;
       apellido_difunto: string | null;
+      cedula_difunto: string | null;
       solicitante: string | null;
       resolucion: string | null;
       tipo_espacio: string | null;
@@ -311,6 +313,7 @@ export class CatastroService {
          n.apellido_materno,
          n.nombre_difunto,
          n.apellido_difunto,
+         n.cedula_difunto,
          n.solicitante,
          n.resolucion,
          n.tipo_espacio,
@@ -343,6 +346,7 @@ export class CatastroService {
       estado: r.estado,
       nombre_difunto: this.formatearNombreDifunto(r),
       apellido_difunto: null,
+      cedula_difunto: r.cedula_difunto ?? null,
       solicitante: r.solicitante,
       resolucion: r.resolucion,
       tipo_espacio: r.tipo_espacio ?? 'Nicho',
@@ -387,6 +391,9 @@ export class CatastroService {
     }
     if (datos.nombres !== undefined) {
       nicho.nombres = this.limpiarTexto(datos.nombres);
+    }
+    if (datos.cedula_difunto !== undefined) {
+      nicho.cedula_difunto = this.limpiarTexto(datos.cedula_difunto);
     }
     if (datos.fecha_defuncion !== undefined) {
       nicho.fecha_defuncion = this.normalizarFecha(datos.fecha_defuncion);
@@ -1165,6 +1172,7 @@ export class CatastroService {
       nombres: nicho.nombres ?? null,
       nombre_difunto: this.formatearNombreDifunto(nicho) || null,
       apellido_difunto: null,
+      cedula_difunto: nicho.cedula_difunto ?? null,
       anio_defuncion: nicho.anio_defuncion ?? null,
       fecha_defuncion: nicho.fecha_defuncion ?? null,
       fecha_vencimiento: nicho.fecha_vencimiento ?? null,

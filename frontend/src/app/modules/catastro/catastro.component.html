@@ -150,7 +150,19 @@
             <div class="panel-estado" *ngIf="cargandoPanel">Cargando nichos...</div>
             <div class="panel-error" *ngIf="errorPanel">{{ errorPanel }}</div>
 
-            <div class="grid-scroll" *ngIf="!cargandoPanel && !errorPanel && panel">
+            <!-- Alterna entre la grilla de nichos y la lista detallada de difuntos -->
+            <div class="vista-tabs" *ngIf="panel">
+                <button type="button" [class.activo]="vistaPanel === 'GRILLA'"
+                    [attr.aria-pressed]="vistaPanel === 'GRILLA'" (click)="cambiarVistaPanel('GRILLA')">
+                    Grilla de nichos
+                </button>
+                <button type="button" [class.activo]="vistaPanel === 'DIFUNTOS'"
+                    [attr.aria-pressed]="vistaPanel === 'DIFUNTOS'" (click)="cambiarVistaPanel('DIFUNTOS')">
+                    Lista de Difuntos
+                </button>
+            </div>
+
+            <div class="grid-scroll" *ngIf="!cargandoPanel && !errorPanel && panel && vistaPanel === 'GRILLA'">
                 <table class="nichos-grid">
                     <thead>
                         <tr>
@@ -233,11 +245,75 @@
                 >
                     El mantenimiento anual aplica solo a mausoleos y concesiones perpetuas.
                 </small>
+
+                <button
+                    type="button"
+                    class="btn-exhumar"
+                    *ngIf="n.estado !== 'Libre'"
+                    (click)="abrirExhumacion(n)"
+                >
+                    Mandar a Exhumaciones
+                </button>
+                <small class="nota-exhumacion" *ngIf="n.estado !== 'Libre'">
+                    Finaliza el contrato y libera el nicho; el historial se conserva en Exhumaciones.
+                </small>
             </div>
 
-            <p class="panel-vacio" *ngIf="!cargandoPanel && !errorPanel && panel && panel.nichos.length === 0">
+            <p class="panel-vacio"
+                *ngIf="!cargandoPanel && !errorPanel && panel && vistaPanel === 'GRILLA' && panel.nichos.length === 0">
                 Este bloque no tiene nichos registrados.
             </p>
+
+            <!-- Listado detallado de difuntos del bloque / mausoleo -->
+            <div class="lista-difuntos"
+                *ngIf="!cargandoPanel && !errorPanel && panel && vistaPanel === 'DIFUNTOS'">
+                <div class="lista-difuntos-barra">
+                    <input type="text" class="form-control" name="busqueda-difuntos"
+                        [(ngModel)]="busquedaDifuntos"
+                        placeholder="Filtrar por difunto, cédula o nicho (F-C)..." autocomplete="off">
+                    <span>{{ difuntosPanel.length }} difunto(s)</span>
+                </div>
+
+                <div class="tabla-difuntos-scroll">
+                    <table class="tabla-difuntos">
+                        <thead>
+                            <tr>
+                                <th>Nicho</th>
+                                <th>Difunto</th>
+                                <th>Cédula</th>
+                                <th>Entierro</th>
+                                <th>Familiar / Teléfono</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let n of difuntosPanel">
+                                <td class="nicho-codigo">{{ etiquetaNicho(n) }}</td>
+                                <td>{{ nombreDifunto(n) }}</td>
+                                <td>{{ n.cedula_difunto || '—' }}</td>
+                                <td>{{ fechaNicho(n) || '—' }}</td>
+                                <td>
+                                    {{ n.solicitante || 'Sin registro' }}
+                                    <small *ngIf="n.telefono_solicitante">{{ n.telefono_solicitante }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge" [ngClass]="claseEstado(n)">{{ n.estado }}</span>
+                                </td>
+                                <td class="acciones-lista">
+                                    <button type="button" class="btn-ver-registro"
+                                        (click)="abrirEdicionDifunto(n)">Ver / Editar</button>
+                                </td>
+                            </tr>
+                            <tr *ngIf="difuntosPanel.length === 0">
+                                <td colspan="7" class="sin-difuntos">
+                                    No hay difuntos registrados con ese criterio.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </aside>
 
@@ -268,6 +344,12 @@
                         <label for="edit-nombres">Nombres</label>
                         <input id="edit-nombres" type="text" class="form-control"
                             [(ngModel)]="formularioNicho.nombres" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-cedula">Cédula del Difunto</label>
+                        <input id="edit-cedula" type="text" class="form-control"
+                            [(ngModel)]="formularioNicho.cedula_difunto"
+                            placeholder="Ej: 4567890 LP" autocomplete="off">
                     </div>
                     <div class="form-group">
                         <label for="edit-fecha">Fecha de Defunción / Entierro</label>
@@ -488,10 +570,22 @@
                         </small>
                     </div>
 
+                    <div class="vista-tabs">
+                        <button type="button" [class.activo]="vistaSeccion === 'GRILLA'"
+                            [attr.aria-pressed]="vistaSeccion === 'GRILLA'" (click)="cambiarVistaSeccion('GRILLA')">
+                            Grilla de nichos
+                        </button>
+                        <button type="button" [class.activo]="vistaSeccion === 'DIFUNTOS'"
+                            [attr.aria-pressed]="vistaSeccion === 'DIFUNTOS'" (click)="cambiarVistaSeccion('DIFUNTOS')">
+                            Lista de Difuntos
+                        </button>
+                    </div>
+
                     <div class="panel-estado" *ngIf="cargandoSeccion">Cargando nichos...</div>
                     <div class="panel-error" *ngIf="errorSeccion">{{ errorSeccion }}</div>
 
-                    <div class="grid-scroll" *ngIf="!cargandoSeccion && !errorSeccion && panelSeccion">
+                    <div class="grid-scroll"
+                        *ngIf="!cargandoSeccion && !errorSeccion && panelSeccion && vistaSeccion === 'GRILLA'">
                         <table class="nichos-grid">
                             <thead>
                                 <tr>
@@ -535,13 +629,114 @@
                             (click)="abrirEdicion(n)">
                             Editar Registro
                         </button>
+                        <button class="btn-exhumar" type="button" *ngIf="n.estado !== 'Libre'"
+                            (click)="abrirExhumacion(n)">
+                            Mandar a Exhumaciones
+                        </button>
                     </div>
 
                     <p class="panel-vacio"
-                        *ngIf="!cargandoSeccion && panelSeccion && panelSeccion.nichos.length === 0">
+                        *ngIf="!cargandoSeccion && vistaSeccion === 'GRILLA' && panelSeccion && panelSeccion.nichos.length === 0">
                         Esta sección no tiene nichos registrados.
                     </p>
+
+                    <!-- Listado detallado de difuntos de la sección -->
+                    <div class="lista-difuntos"
+                        *ngIf="!cargandoSeccion && !errorSeccion && panelSeccion && vistaSeccion === 'DIFUNTOS'">
+                        <div class="lista-difuntos-barra">
+                            <input type="text" class="form-control" name="busqueda-difuntos-seccion"
+                                [(ngModel)]="busquedaDifuntosSeccion"
+                                placeholder="Filtrar por difunto, cédula o nicho (F-C)..." autocomplete="off">
+                            <span>{{ difuntosSeccion.length }} difunto(s)</span>
+                        </div>
+
+                        <div class="tabla-difuntos-scroll">
+                            <table class="tabla-difuntos">
+                                <thead>
+                                    <tr>
+                                        <th>Nicho</th>
+                                        <th>Difunto</th>
+                                        <th>Cédula</th>
+                                        <th>Entierro</th>
+                                        <th>Familiar / Teléfono</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let n of difuntosSeccion">
+                                        <td class="nicho-codigo">{{ etiquetaNicho(n) }}</td>
+                                        <td>{{ nombreDifunto(n) }}</td>
+                                        <td>{{ n.cedula_difunto || '—' }}</td>
+                                        <td>{{ fechaNicho(n) || '—' }}</td>
+                                        <td>
+                                            {{ n.solicitante || 'Sin registro' }}
+                                            <small *ngIf="n.telefono_solicitante">{{ n.telefono_solicitante }}</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge" [ngClass]="claseEstado(n)">{{ n.estado }}</span>
+                                        </td>
+                                        <td class="acciones-lista">
+                                            <button type="button" class="btn-ver-registro"
+                                                (click)="abrirEdicionDifunto(n)">Ver / Editar</button>
+                                        </td>
+                                    </tr>
+                                    <tr *ngIf="difuntosSeccion.length === 0">
+                                        <td colspan="7" class="sin-difuntos">
+                                            No hay difuntos registrados con ese criterio.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de confirmación de la orden de exhumación -->
+    <div class="modal-backdrop" *ngIf="modalExhumacionAbierto" (click)="cerrarExhumacion()">
+        <div class="modal modal-exhumacion" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <div>
+                    <h4>Mandar a Exhumaciones</h4>
+                    <small *ngIf="celdaSeleccionada as n">
+                        {{ nombreDifunto(n) }} — Fila {{ n.fila }}, Columna {{ n.columna }}
+                    </small>
+                </div>
+                <button type="button" class="btn-cerrar-modal" (click)="cerrarExhumacion()">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <p class="advertencia-exhumacion">
+                    Al confirmar se registra la orden como <b>Pendiente</b>, se finaliza el
+                    contrato del nicho y la celda queda <b>Libre</b> en el mapa. El difunto
+                    y la ubicación de origen se conservan en la bandeja de Exhumaciones.
+                </p>
+
+                <div class="form-group">
+                    <label for="motivo-exhumacion">Motivo de la exhumación</label>
+                    <textarea id="motivo-exhumacion" rows="3" class="form-control"
+                        [(ngModel)]="motivoExhumacion"
+                        placeholder="Ej: Vencimiento del contrato sin renovación"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="acta-exhumacion">N° de Acta (opcional)</label>
+                    <input id="acta-exhumacion" type="text" class="form-control"
+                        [(ngModel)]="actaExhumacion" placeholder="Ej: ACT-EXH-012/2026" autocomplete="off">
+                </div>
+
+                <div class="error-modal" *ngIf="errorExhumacion">{{ errorExhumacion }}</div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-secundario" (click)="cerrarExhumacion()">Cancelar</button>
+                <button type="button" class="btn-modal-primario" (click)="confirmarExhumacion()"
+                    [disabled]="exhumando">
+                    {{ exhumando ? 'Registrando...' : 'Confirmar Exhumación' }}
+                </button>
             </div>
         </div>
     </div>

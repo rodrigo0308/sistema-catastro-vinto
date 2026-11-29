@@ -1114,3 +1114,166 @@
 .selector-cara-tabs button.activo small {
     opacity: 0.85;
 }
+
+/* ---------- Pestañas grilla / lista de difuntos ---------- */
+.vista-tabs {
+    display: flex;
+    gap: 8px;
+    padding: 8px 14px 0;
+}
+
+.vista-tabs button {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+    border-radius: 8px 8px 0 0;
+    padding: 8px 14px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vista-tabs button.activo {
+    background: #12306b;
+    border-color: #12306b;
+    color: #fff;
+}
+
+.lista-difuntos {
+    padding: 4px 14px 14px;
+}
+
+.lista-difuntos-barra {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.lista-difuntos-barra .form-control {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.8rem;
+}
+
+.lista-difuntos-barra span {
+    font-size: 0.72rem;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.tabla-difuntos-scroll {
+    max-height: 340px;
+    overflow: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.tabla-difuntos {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.76rem;
+}
+
+.tabla-difuntos th {
+    position: sticky;
+    top: 0;
+    background: #f1f5f9;
+    color: #334155;
+    text-align: left;
+    padding: 8px 9px;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    z-index: 1;
+}
+
+.tabla-difuntos td {
+    padding: 8px 9px;
+    border-top: 1px solid #eef2f7;
+    vertical-align: top;
+    color: #0f172a;
+}
+
+.tabla-difuntos td small {
+    display: block;
+    color: #64748b;
+    font-size: 0.9em;
+    margin-top: 2px;
+}
+
+.nicho-codigo {
+    font-weight: 700;
+    color: #1d4ed8;
+    white-space: nowrap;
+}
+
+.acciones-lista {
+    white-space: nowrap;
+}
+
+.btn-ver-registro {
+    border: 1px solid #93c5fd;
+    background: #fff;
+    color: #1d4ed8;
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-ver-registro:hover {
+    background: #eff6ff;
+}
+
+.sin-difuntos {
+    text-align: center;
+    color: #64748b;
+    padding: 18px 10px;
+}
+
+/* ---------- Orden de exhumación ---------- */
+.btn-exhumar {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    border: 1px solid #fca5a5;
+    background: #fff5f5;
+    color: #b91c1c;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-exhumar:hover {
+    background: #fee2e2;
+}
+
+.nota-exhumacion {
+    display: block;
+    margin-top: 6px;
+    color: #94a3b8;
+    font-size: 0.7rem;
+    line-height: 1.35;
+}
+
+.modal-exhumacion {
+    width: min(520px, 100%);
+}
+
+.advertencia-exhumacion {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #7c2d12;
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    margin: 0 0 14px;
+}
