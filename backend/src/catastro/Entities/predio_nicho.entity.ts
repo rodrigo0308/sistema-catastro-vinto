@@ -29,6 +29,16 @@ export class PredioNicho {
     @Column({ name: 'familia_titular', type: 'varchar', length: 255, nullable: true })
     familia_titular!: string | null;
 
+  // Agrupación lógica del Bloque 5: grupo "Bloque 5", planta (PB/PA) y sección.
+    @Column({ type: 'varchar', length: 50, nullable: true })
+    grupo!: string | null;
+
+    @Column({ type: 'varchar', length: 8, nullable: true })
+    nivel!: 'PB' | 'PA' | null;
+
+    @Column({ type: 'varchar', length: 60, nullable: true })
+    seccion!: string | null;
+
     @CreateDateColumn()
     fecha_registro!: Date;
 }

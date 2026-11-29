@@ -51,11 +51,30 @@ export class CatastroService {
         'predio.estado',
         'predio.tipo_espacio',
         'predio.familia_titular',
+        'predio.grupo',
+        'predio.nivel',
+        'predio.seccion',
         'ST_AsGeoJSON(predio.poligono)::json AS geometria',
       ])
       // Filtramos solo los que realmente tengan un polígono dibujado
       .where('predio.poligono IS NOT NULL')
       .getRawMany();
+
+    // Dimensiones de la grilla (filas x columnas) de cada predio: la ventana
+    // flotante del Bloque 5 dibuja cada sección a escala con estos valores.
+    const dimensiones = await this.nichoRepository
+      .createQueryBuilder('nicho')
+      .select('nicho.predio_id', 'predio_id')
+      .addSelect('MAX(nicho.fila)', 'filas')
+      .addSelect('MAX(nicho.columna)', 'columnas')
+      .groupBy('nicho.predio_id')
+      .getRawMany<{ predio_id: string; filas: string; columnas: string }>();
+    const grillas = new Map(
+      dimensiones.map((fila) => [
+        fila.predio_id,
+        { filas: Number(fila.filas), columnas: Number(fila.columnas) },
+      ]),
+    );
 
     // Construimos la estructura estándar "FeatureCollection" que piden los mapas (Leaflet)
     const features = predios.map((p) => ({
@@ -67,6 +86,12 @@ export class CatastroService {
         // El geovisor distingue bloques perpetuos de mausoleos familiares.
         tipo_espacio: p.predio_tipo_espacio ?? 'Bloque',
         familia_titular: p.predio_familia_titular ?? null,
+        // Metadatos del Bloque 5 para agrupar sus plantas y secciones.
+        grupo: p.predio_grupo ?? null,
+        nivel: p.predio_nivel ?? null,
+        seccion: p.predio_seccion ?? null,
+        filas: grillas.get(p.predio_id)?.filas ?? 0,
+        columnas: grillas.get(p.predio_id)?.columnas ?? 0,
       },
       geometry: p.geometria,
     }));
@@ -101,6 +126,9 @@ export class CatastroService {
         codigo_lote: bloque.codigo_lote,
         tipo_espacio: bloque.tipo_espacio ?? 'Bloque',
         familia_titular: bloque.familia_titular ?? null,
+        grupo: bloque.grupo ?? null,
+        nivel: bloque.nivel ?? null,
+        seccion: bloque.seccion ?? null,
       },
       filas: [...new Set(nichos.map((nicho) => nicho.fila))].sort(
         (a, b) => a - b,
@@ -126,6 +154,9 @@ export class CatastroService {
         'predio.codigo_lote',
         'predio.tipo_espacio',
         'predio.familia_titular',
+        'predio.grupo',
+        'predio.nivel',
+        'predio.seccion',
       ])
       .where('predio.poligono IS NOT NULL')
       .orderBy('predio.codigo_lote', 'ASC')

@@ -4,11 +4,18 @@
  * Cruza el mapa de Google Earth (Datos/*.kml) con la planilla de bloques y
  * mausoleos (Datos/*.xlsx) y sincroniza PostGIS:
  *
- *  1. `predio_nicho`: un registro lógico por sección (Bloque 3 - Anverso y
- *     Reverso comparten huella física, igual que el Bloque 4, las plantas del
- *     Bloque 5 y las dos secciones de M.A-72).
+ *  1. `predio_nicho`: un registro lógico por sección (Bloque 3 - Norte y Sud
+ *     comparten huella física, igual que el Bloque 4, las plantas del Bloque 5
+ *     y las dos secciones de M.A-72).
  *  2. `nichos`: grilla filas x columnas en estado Libre para todo predio con
  *     dimensiones completas. Los mausoleos sin medidas solo guardan polígono.
+ *     La planilla histórica trae las medidas invertidas: la columna "Filas" es
+ *     el ancho del frente y la columna "Columnas" el fondo, por lo que aquí se
+ *     guardan como (filas = Excel.Columnas, columnas = Excel.Filas).
+ *  3. Las grillas ya cargadas se transponen una sola vez cuando no caben en
+ *     las dimensiones corregidas, conservando difuntos y contratos.
+ *  4. Bloques 3 y 4 pasan a Norte/Sud y el Bloque 5 se normaliza en plantas
+ *     (PB/PA) y secciones con metadatos para agruparlas en el geovisor.
  *  3. Migra los registros de prueba del polígono ficticio `Bloque 5-B` hacia
  *     las primeras posiciones de `Bloque 5 - PB Frente` y elimina ese predio.
  *  4. Retira los predios sintéticos de los seeds anteriores.
@@ -36,11 +43,63 @@ const DIRECTORIO_DATOS = resolve(__dirname, '..', '..', '..', '..', 'Datos');
 
 /** Predio ficticio de los sprints anteriores cuyos datos deben conservarse. */
 const PREDIO_PRUEBAS = 'Bloque 5-B';
-/** Destino de los registros de prueba (8 filas x 6 columnas). */
+/** Destino de los registros de prueba (6 filas x 8 columnas). */
 const PREDIO_DESTINO_PRUEBAS = 'Bloque 5 - PB Frente';
-const COLUMNAS_DESTINO_PRUEBAS = 6;
+const COLUMNAS_DESTINO_PRUEBAS = 8;
 
 type TipoPredio = 'Bloque' | 'Mausoleo';
+type NivelBloque5 = 'PB' | 'PA';
+
+/**
+ * Códigos de la planilla que cambian de nombre en la base: los Bloques 3 y 4
+ * se identifican por orientación (Norte/Sud) y las caras del Bloque 5 adoptan
+ * el nombre de la sección del plano.
+ */
+const RENOMBRES: Record<string, string> = {
+  'Bloque 3 - Anverso': 'Bloque 3 - Norte',
+  'Bloque 3 - Reverso': 'Bloque 3 - Sud',
+  'Bloque 4 - Anverso': 'Bloque 4 - Norte',
+  'Bloque 4 - Reverso': 'Bloque 4 - Sud',
+  'Bloque 5 - PB Anverso': 'Bloque 5 - PB F-NORTE',
+  'Bloque 5 - PB Reverso': 'Bloque 5 - PB C-SUD',
+  'Bloque 5C - PA (Lado Sud)': 'Bloque 5 - PA C-SUD',
+  'Bloque 5F - PA (Lado Norte)': 'Bloque 5 - PA F-NORTE',
+};
+
+/** Planta y sección de cada cara del Bloque 5, usadas por la ventana flotante. */
+const SECCIONES_BLOQUE_5: Record<
+  string,
+  { nivel: NivelBloque5; seccion: string }
+> = {
+  'Bloque 5 - PB Frente': { nivel: 'PB', seccion: 'Frente' },
+  'Bloque 5 - PB F-NORTE': { nivel: 'PB', seccion: 'F-NORTE' },
+  'Bloque 5 - PB C-SUD': { nivel: 'PB', seccion: 'C-SUD' },
+  'Bloque 5 - PA Sección 1': { nivel: 'PA', seccion: 'Sección 1' },
+  'Bloque 5 - PA Sección 2': { nivel: 'PA', seccion: 'Sección 2' },
+  'Bloque 5 - PA F-NORTE': { nivel: 'PA', seccion: 'F-NORTE' },
+  'Bloque 5 - PA C-SUD': { nivel: 'PA', seccion: 'C-SUD' },
+  'Bloque 5 - PA Sección 3': { nivel: 'PA', seccion: 'Sección 3' },
+  'Bloque 5 - PA Sección 4': { nivel: 'PA', seccion: 'Sección 4' },
+};
+
+interface MetadatosPredio {
+  grupo: string | null;
+  nivel: NivelBloque5 | null;
+  seccion: string | null;
+}
+
+function metadatosPredio(codigo: string, tipo: TipoPredio): MetadatosPredio {
+  if (tipo !== 'Bloque' || !/^Bloque\s*5/i.test(codigo.trim())) {
+    return { grupo: null, nivel: null, seccion: null };
+  }
+
+  const seccion = SECCIONES_BLOQUE_5[codigo];
+  return {
+    grupo: 'Bloque 5',
+    nivel: seccion?.nivel ?? null,
+    seccion: seccion?.seccion ?? null,
+  };
+}
 
 interface RegistroExcel {
   codigo: string;
@@ -61,6 +120,7 @@ interface PoligonoKml {
 interface PredioImportado extends RegistroExcel {
   anillo: number[][];
   origenKml: string;
+  metadatos: MetadatosPredio;
 }
 
 // ---------------------------------------------------------------------------
@@ -326,11 +386,13 @@ function leerRegistros(ruta: string, filas: string[][]): RegistroExcel[] {
 
     const tipoTexto = (fila[2] ?? '').toLowerCase();
     registros.push({
-      codigo,
+      codigo: RENOMBRES[codigo] ?? codigo,
       tipo: tipoTexto.startsWith('mausoleo') ? 'Mausoleo' : 'Bloque',
       familia: textoUtil(fila[3]),
-      filas: aNumeroEntero(fila[4]),
-      columnas: aNumeroEntero(fila[5]),
+      // La planilla rotula las medidas al revés: "Filas" es el ancho del
+      // frente (columnas de la grilla) y "Columnas" el fondo (filas).
+      filas: aNumeroEntero(fila[5]),
+      columnas: aNumeroEntero(fila[4]),
       observaciones: textoUtil(fila[6]),
     });
   }
@@ -368,16 +430,16 @@ function normalizarCodigo(texto: string): string {
 /** Secciones que comparten la huella física del Bloque 5 norte. */
 const SECCIONES_BLOQUE_5_NORTE = new Set([
   'BLOQUE5PBFRENTE',
-  'BLOQUE5PBANVERSO',
-  'BLOQUE5FPALADONORTE',
+  'BLOQUE5PBFNORTE',
+  'BLOQUE5PAFNORTE',
   'BLOQUE5PASECCION1',
   'BLOQUE5PASECCION2',
 ]);
 
 /** Secciones que comparten la huella física del Bloque 5 sur. */
 const SECCIONES_BLOQUE_5_SUR = new Set([
-  'BLOQUE5PBREVERSO',
-  'BLOQUE5CPALADOSUD',
+  'BLOQUE5PBCSUD',
+  'BLOQUE5PACSUD',
   'BLOQUE5PASECCION3',
   'BLOQUE5PASECCION4',
 ]);
@@ -470,7 +532,12 @@ function cruzar(
       continue;
     }
 
-    predios.push({ ...registro, anillo: geometria.anillo, origenKml: geometria.nombre });
+    predios.push({
+      ...registro,
+      anillo: geometria.anillo,
+      origenKml: geometria.nombre,
+      metadatos: metadatosPredio(registro.codigo, registro.tipo),
+    });
   }
 
   // Mausoleos dibujados en el mapa que la planilla todavía no registra: se
@@ -492,6 +559,7 @@ function cruzar(
       observaciones: 'Polígono del KML sin registro en la planilla',
       anillo: poligono.anillo,
       origenKml: poligono.nombre,
+      metadatos: { grupo: null, nivel: null, seccion: null },
     });
   }
 
@@ -519,8 +587,82 @@ async function asegurarColumnas(client: Client): Promise<void> {
   await client.query(`
     ALTER TABLE predio_nicho
       ADD COLUMN IF NOT EXISTS tipo_espacio varchar(20) NOT NULL DEFAULT 'Bloque',
-      ADD COLUMN IF NOT EXISTS familia_titular varchar(255)
+      ADD COLUMN IF NOT EXISTS familia_titular varchar(255),
+      ADD COLUMN IF NOT EXISTS grupo varchar(50),
+      ADD COLUMN IF NOT EXISTS nivel varchar(8),
+      ADD COLUMN IF NOT EXISTS seccion varchar(60)
   `);
+}
+
+/** Aplica los cambios de nombre de los Bloques 3, 4 y de las caras del 5. */
+async function renombrarPredios(
+  client: Client,
+): Promise<{ renombrados: string[]; omitidos: string[] }> {
+  const renombrados: string[] = [];
+  const omitidos: string[] = [];
+
+  for (const [anterior, nuevo] of Object.entries(RENOMBRES)) {
+    const { rowCount } = await client.query(
+      'UPDATE predio_nicho SET codigo_lote = $2 WHERE codigo_lote = $1',
+      [anterior, nuevo],
+    );
+
+    if ((rowCount ?? 0) > 0) {
+      renombrados.push(`${anterior} -> ${nuevo}`);
+      continue;
+    }
+
+    const { rows } = await client.query(
+      'SELECT 1 FROM predio_nicho WHERE codigo_lote = $1',
+      [anterior],
+    );
+    if (rows.length > 0) {
+      omitidos.push(`${anterior} -> ${nuevo}`);
+    }
+  }
+
+  return { renombrados, omitidos };
+}
+
+/**
+ * Transpone una sola vez la grilla ya cargada cuando sus dimensiones no caben
+ * en las medidas corregidas. Se hace en dos pasos (fila negativa y luego
+ * intercambio) para no chocar con la restricción única (predio, fila, columna).
+ * Conserva los difuntos y contratos porque el nicho no cambia de id.
+ */
+async function transponerGrilla(
+  client: Client,
+  predioId: string,
+  filas: number,
+  columnas: number,
+): Promise<number> {
+  if (filas <= 0 || columnas <= 0) {
+    return 0;
+  }
+
+  const { rows } = await client.query<{
+    max_fila: number | null;
+    max_columna: number | null;
+  }>(
+    'SELECT max(fila) AS max_fila, max(columna) AS max_columna FROM nichos WHERE predio_id = $1',
+    [predioId],
+  );
+  const maxFila = Number(rows[0]?.max_fila ?? 0);
+  const maxColumna = Number(rows[0]?.max_columna ?? 0);
+
+  if (maxFila <= filas && maxColumna <= columnas) {
+    return 0;
+  }
+
+  await client.query('UPDATE nichos SET fila = -fila WHERE predio_id = $1', [
+    predioId,
+  ]);
+  const { rowCount } = await client.query(
+    'UPDATE nichos SET fila = columna, columna = -fila WHERE predio_id = $1',
+    [predioId],
+  );
+
+  return rowCount ?? 0;
 }
 
 async function guardarPredio(
@@ -528,14 +670,25 @@ async function guardarPredio(
   predio: PredioImportado,
 ): Promise<string> {
   const { rows } = await client.query<{ id: string }>(
-    `INSERT INTO predio_nicho (codigo_lote, estado, poligono, tipo_espacio, familia_titular)
-     VALUES ($1, 'Libre', ST_SetSRID(ST_GeomFromGeoJSON($2), 4326), $3, $4)
+    `INSERT INTO predio_nicho (codigo_lote, estado, poligono, tipo_espacio, familia_titular, grupo, nivel, seccion)
+     VALUES ($1, 'Libre', ST_SetSRID(ST_GeomFromGeoJSON($2), 4326), $3, $4, $5, $6, $7)
      ON CONFLICT (codigo_lote) DO UPDATE
        SET poligono = EXCLUDED.poligono,
            tipo_espacio = EXCLUDED.tipo_espacio,
-           familia_titular = EXCLUDED.familia_titular
+           familia_titular = EXCLUDED.familia_titular,
+           grupo = EXCLUDED.grupo,
+           nivel = EXCLUDED.nivel,
+           seccion = EXCLUDED.seccion
      RETURNING id`,
-    [predio.codigo, anilloGeoJson(predio.anillo), predio.tipo, predio.familia],
+    [
+      predio.codigo,
+      anilloGeoJson(predio.anillo),
+      predio.tipo,
+      predio.familia,
+      predio.metadatos.grupo,
+      predio.metadatos.nivel,
+      predio.metadatos.seccion,
+    ],
   );
 
   return rows[0].id;
@@ -686,17 +839,33 @@ async function main(): Promise<void> {
 
   let prediosGuardados = 0;
   let nichosGenerados = 0;
+  let nichosTranspuestos = 0;
   const sinDimensiones: string[] = [];
+  const transpuestos: string[] = [];
 
   try {
     await client.query('BEGIN');
     await asegurarColumnas(client);
+
+    const renombres = await renombrarPredios(client);
 
     const ids = new Map<string, string>();
     for (const predio of cruce.predios) {
       const id = await guardarPredio(client, predio);
       ids.set(predio.codigo, id);
       prediosGuardados += 1;
+
+      const movidos = await transponerGrilla(
+        client,
+        id,
+        predio.filas,
+        predio.columnas,
+      );
+      if (movidos > 0) {
+        nichosTranspuestos += movidos;
+        transpuestos.push(predio.codigo);
+      }
+
       nichosGenerados += await generarNichos(
         client,
         id,
@@ -747,6 +916,17 @@ async function main(): Promise<void> {
     console.log(`  Mausoleos:              ${total.mausoleos}`);
     console.log(`Nichos totales:           ${total.nichos}`);
     console.log(`Nichos generados ahora:   ${nichosGenerados}`);
+    console.log(
+      `Grillas transpuestas:     ${nichosTranspuestos} nichos (${transpuestos.length} predios)`,
+    );
+    console.log(
+      `Renombrados:              ${renombres.renombrados.length} predios`,
+    );
+    console.log(
+      `Renombres omitidos:       ${
+        renombres.omitidos.length ? renombres.omitidos.join(', ') : 'ninguno'
+      }`,
+    );
     console.log(
       `Migración ${PREDIO_PRUEBAS}:  ${migracion.movidos} registros -> ${PREDIO_DESTINO_PRUEBAS}`,
     );
