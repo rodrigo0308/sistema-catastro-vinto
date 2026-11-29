@@ -21,6 +21,14 @@ export class PredioNicho {
     })
     poligono!: string; 
 
+  // Catálogo del predio: bloque perpetuo municipal o mausoleo familiar.
+    @Column({ name: 'tipo_espacio', default: 'Bloque', length: 20 })
+    tipo_espacio!: 'Bloque' | 'Mausoleo';
+
+  // Familia titular o sector interno (planta/cara del bloque).
+    @Column({ name: 'familia_titular', type: 'varchar', length: 255, nullable: true })
+    familia_titular!: string | null;
+
     @CreateDateColumn()
     fecha_registro!: Date;
 }

@@ -15,5 +15,6 @@ yarn-error.log
 # Archivos del Sistema Operativo
 .DS_Store
 Thumbs.db
-# Datos sensibles (Excel con nombres reales)
-Datos/*.xlsx
+# Datos sensibles (Excel con nombres reales) y respaldos locales
+Datos/
+ndocs_revision/

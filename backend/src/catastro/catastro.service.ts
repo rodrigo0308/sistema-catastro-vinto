@@ -49,6 +49,8 @@ export class CatastroService {
         'predio.id',
         'predio.codigo_lote',
         'predio.estado',
+        'predio.tipo_espacio',
+        'predio.familia_titular',
         'ST_AsGeoJSON(predio.poligono)::json AS geometria',
       ])
       // Filtramos solo los que realmente tengan un polígono dibujado
@@ -62,6 +64,9 @@ export class CatastroService {
         id: p.predio_id,
         codigo_lote: p.predio_codigo_lote,
         estado: p.predio_estado, // El semáforo de estados (Libre, Ocupado, Mora)
+        // El geovisor distingue bloques perpetuos de mausoleos familiares.
+        tipo_espacio: p.predio_tipo_espacio ?? 'Bloque',
+        familia_titular: p.predio_familia_titular ?? null,
       },
       geometry: p.geometria,
     }));
@@ -94,6 +99,8 @@ export class CatastroService {
       bloque: {
         id: bloque.id,
         codigo_lote: bloque.codigo_lote,
+        tipo_espacio: bloque.tipo_espacio ?? 'Bloque',
+        familia_titular: bloque.familia_titular ?? null,
       },
       filas: [...new Set(nichos.map((nicho) => nicho.fila))].sort(
         (a, b) => a - b,
@@ -114,7 +121,12 @@ export class CatastroService {
   async obtenerBloques() {
     return this.predioRepository
       .createQueryBuilder('predio')
-      .select(['predio.id', 'predio.codigo_lote'])
+      .select([
+        'predio.id',
+        'predio.codigo_lote',
+        'predio.tipo_espacio',
+        'predio.familia_titular',
+      ])
       .where('predio.poligono IS NOT NULL')
       .orderBy('predio.codigo_lote', 'ASC')
       .getMany();
