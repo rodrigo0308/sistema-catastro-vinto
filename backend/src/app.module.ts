@@ -11,6 +11,7 @@ import { TributarioModule } from './tributario/tributario.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { ExhumacionesModule } from './exhumaciones/exhumaciones.module';
 import { NotificacionesModule } from './notificaciones/notificaciones.module';
+import { AuditoriaModule } from './auditoria/auditoria.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { NotificacionesModule } from './notificaciones/notificaciones.module';
     ExhumacionesModule,
     NotificacionesModule,
     TributarioModule,
+    AuditoriaModule,
   ],
   controllers: [AppController],
   providers: [
