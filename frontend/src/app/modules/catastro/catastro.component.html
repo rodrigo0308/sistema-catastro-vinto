@@ -246,6 +246,49 @@
                     El mantenimiento anual aplica solo a mausoleos y concesiones perpetuas.
                 </small>
 
+                <!-- Notificaciones municipales previas a la exhumación -->
+                <div class="notif-nicho" *ngIf="n.estado !== 'Libre'">
+                    <div class="notif-cabecera">
+                        <span class="notif-badge" [ngClass]="claseNotificaciones(n)">
+                            {{ estadoNotificaciones(n) }}
+                        </span>
+                        <small *ngIf="cargandoNotificaciones">Cargando historial...</small>
+                    </div>
+
+                    <div class="notif-historial" *ngIf="notificacionesNicho.length > 0">
+                        <div class="notif-item" *ngFor="let notif of notificacionesNicho">
+                            <span class="notif-numero">
+                                {{ notif.numero_notificacion === 1 ? '1ra' : '2da' }}
+                            </span>
+                            <span class="notif-codigo">{{ notif.codigo_documento }}</span>
+                            <span class="notif-estado" [ngClass]="'notif-' + notif.estado.toLowerCase()">
+                                {{ notif.estado }}
+                            </span>
+                            <small>
+                                {{ fechaNotificacion(notif.fecha_emision) }} — límite
+                                {{ fechaNotificacion(notif.fecha_limite_regularizacion) }}
+                            </small>
+                            <button type="button" class="notif-pdf"
+                                (click)="descargarNotificacionPdf(notif)">PDF</button>
+                        </div>
+                    </div>
+
+                    <div class="notif-acciones" *ngIf="puedeGestionarNotificaciones">
+                        <button type="button" class="btn-notif"
+                            (click)="emitirNotificacion(n, 1)"
+                            [disabled]="emitiendoNotificacion !== null || notificacionDe(1)?.estado === 'EMITIDA'">
+                            {{ emitiendoNotificacion === 1 ? 'Emitiendo...' : 'Emitir 1ra Notificación' }}
+                        </button>
+                        <button type="button" class="btn-notif"
+                            (click)="emitirNotificacion(n, 2)"
+                            [disabled]="emitiendoNotificacion !== null || notificacionDe(2)?.estado === 'EMITIDA'">
+                            {{ emitiendoNotificacion === 2 ? 'Emitiendo...' : 'Emitir 2da Notificación' }}
+                        </button>
+                    </div>
+
+                    <div class="error-notif" *ngIf="errorNotificacion">{{ errorNotificacion }}</div>
+                </div>
+
                 <button
                     type="button"
                     class="btn-exhumar"
@@ -629,6 +672,47 @@
                             (click)="abrirEdicion(n)">
                             Editar Registro
                         </button>
+                        <!-- Notificaciones municipales previas a la exhumación -->
+                        <div class="notif-nicho" *ngIf="n.estado !== 'Libre'">
+                            <div class="notif-cabecera">
+                                <span class="notif-badge" [ngClass]="claseNotificaciones(n)">
+                                    {{ estadoNotificaciones(n) }}
+                                </span>
+                                <small *ngIf="cargandoNotificaciones">Cargando historial...</small>
+                            </div>
+
+                            <div class="notif-historial" *ngIf="notificacionesNicho.length > 0">
+                                <div class="notif-item" *ngFor="let notif of notificacionesNicho">
+                                    <span class="notif-numero">
+                                        {{ notif.numero_notificacion === 1 ? '1ra' : '2da' }}
+                                    </span>
+                                    <span class="notif-codigo">{{ notif.codigo_documento }}</span>
+                                    <span class="notif-estado"
+                                        [ngClass]="'notif-' + notif.estado.toLowerCase()">
+                                        {{ notif.estado }}
+                                    </span>
+                                    <small>{{ fechaNotificacion(notif.fecha_emision) }}</small>
+                                    <button type="button" class="notif-pdf"
+                                        (click)="descargarNotificacionPdf(notif)">PDF</button>
+                                </div>
+                            </div>
+
+                            <div class="notif-acciones" *ngIf="puedeGestionarNotificaciones">
+                                <button type="button" class="btn-notif"
+                                    (click)="emitirNotificacion(n, 1)"
+                                    [disabled]="emitiendoNotificacion !== null || notificacionDe(1)?.estado === 'EMITIDA'">
+                                    {{ emitiendoNotificacion === 1 ? 'Emitiendo...' : 'Emitir 1ra Notificación' }}
+                                </button>
+                                <button type="button" class="btn-notif"
+                                    (click)="emitirNotificacion(n, 2)"
+                                    [disabled]="emitiendoNotificacion !== null || notificacionDe(2)?.estado === 'EMITIDA'">
+                                    {{ emitiendoNotificacion === 2 ? 'Emitiendo...' : 'Emitir 2da Notificación' }}
+                                </button>
+                            </div>
+
+                            <div class="error-notif" *ngIf="errorNotificacion">{{ errorNotificacion }}</div>
+                        </div>
+
                         <button class="btn-exhumar" type="button" *ngIf="n.estado !== 'Libre'"
                             (click)="abrirExhumacion(n)">
                             Mandar a Exhumaciones
@@ -714,6 +798,41 @@
                     contrato del nicho y la celda queda <b>Libre</b> en el mapa. El difunto
                     y la ubicación de origen se conservan en la bandeja de Exhumaciones.
                 </p>
+
+                <!-- Historial de notificaciones y advertencia previa -->
+                <div class="notif-exhumacion">
+                    <div class="notif-cabecera">
+                        <strong>Notificaciones previas</strong>
+                        <span class="notif-badge" [ngClass]="claseNotificaciones(celdaSeleccionada)">
+                            {{ estadoNotificaciones(celdaSeleccionada) }}
+                        </span>
+                    </div>
+
+                    <ul class="notif-lista" *ngIf="notificacionesNicho.length > 0">
+                        <li *ngFor="let notif of notificacionesNicho">
+                            <b>{{ notif.numero_notificacion === 1 ? '1ra' : '2da' }} Notificación</b>
+                            {{ notif.codigo_documento }} — {{ fechaNotificacion(notif.fecha_emision) }}
+                            <span class="notif-estado"
+                                [ngClass]="'notif-' + notif.estado.toLowerCase()">{{ notif.estado }}</span>
+                            <button type="button" class="notif-pdf"
+                                (click)="descargarNotificacionPdf(notif)">PDF</button>
+                        </li>
+                    </ul>
+                    <small *ngIf="notificacionesNicho.length === 0">
+                        El nicho no tiene notificaciones emitidas.
+                    </small>
+
+                    <p class="aviso-notif-faltante" *ngIf="faltanNotificacionesExhumacion">
+                        <b>Atención:</b> el nicho no cuenta con las dos notificaciones emitidas.
+                        Para continuar, amplíe el motivo (mínimo 20 caracteres) o justifique la excepción.
+                    </p>
+                    <div class="form-group" *ngIf="faltanNotificacionesExhumacion">
+                        <label for="justificacion-notif">Justificación de la excepción</label>
+                        <textarea id="justificacion-notif" rows="2" class="form-control"
+                            [(ngModel)]="justificacionExhumacion"
+                            placeholder="Explique por qué se exhuma sin ambas notificaciones"></textarea>
+                    </div>
+                </div>
 
                 <div class="form-group">
                     <label for="motivo-exhumacion">Motivo de la exhumación</label>

@@ -13,6 +13,7 @@ import { ActualizarNichoDto } from './dto/actualizar-nicho.dto';
 import { CrearCamposantoDto } from './dto/crear-camposanto.dto';
 import { CrearBloqueDto } from './dto/crear-bloque.dto';
 import { ConfirmarPagoDto } from './dto/confirmar-pago.dto';
+import { NotificacionesService } from '../notificaciones/notificaciones.service';
 
 /** Predio base que agrupa los sitios en tierra cuando no se indica otro. */
 const PREDIO_CAMPOSANTOS = 'CAMPOSANTOS';
@@ -38,6 +39,7 @@ export class CatastroService {
     private readonly predioRepository: Repository<PredioNicho>,
     @InjectRepository(Nicho)
     private readonly nichoRepository: Repository<Nicho>,
+    private readonly notificacionesService: NotificacionesService,
   ) {}
 
   // Esta función cumple la Historia de Usuario #2 retornando un GeoJSON
@@ -497,7 +499,12 @@ export class CatastroService {
         : constancia;
     }
 
-    return this.nichoRepository.save(nicho);
+    const guardado = await this.nichoRepository.save(nicho);
+
+    // La regularización del nicho cierra sus notificaciones pendientes.
+    await this.notificacionesService.marcarRegularizadas(id);
+
+    return guardado;
   }
 
   /** Lista todos los sitios en tierra (camposantos) ordenados por apellido. */

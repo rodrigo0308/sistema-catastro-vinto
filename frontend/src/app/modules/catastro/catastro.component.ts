@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '../../auth/auth.service';
 import {
   Observable,
   Subject,
@@ -105,6 +106,20 @@ interface FormularioBloque {
   filas: number;
   columnas: number;
   tipo_espacio_default: 'Nicho' | 'Mausoleo';
+}
+
+/** Notificación municipal emitida para el nicho seleccionado. */
+interface NotificacionNicho {
+  id: string;
+  numero_notificacion: number;
+  codigo_documento: string;
+  fecha_emision: string;
+  fecha_limite_regularizacion: string;
+  monto_adeudado_bs: number;
+  monto_adeudado_ufv: number;
+  estado: 'EMITIDA' | 'REGULARIZADA' | 'VENCIDA';
+  observaciones: string | null;
+  excepcion_justificada: boolean;
 }
 
 interface PanelBloque {
@@ -268,6 +283,13 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
   exhumando = false;
   errorExhumacion = '';
 
+  // Notificaciones municipales (1ra y 2da) del nicho seleccionado
+  notificacionesNicho: NotificacionNicho[] = [];
+  cargandoNotificaciones = false;
+  emitiendoNotificacion: number | null = null;
+  errorNotificacion = '';
+  justificacionExhumacion = '';
+
   /** Ubicación de cada sección dentro del esquema de su planta. */
   private readonly AREAS_BLOQUE_5: Record<string, string> = {
     'PB|Frente': 'frente',
@@ -299,6 +321,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     private readonly http: HttpClient,
     private readonly router: Router,
     private readonly route: ActivatedRoute,
+    private readonly auth: AuthService,
   ) {
     // Búsqueda instantánea: 250 ms después de la última tecla y solo si el
     // término cambió. switchMap descarta respuestas obsoletas de consultas
@@ -850,9 +873,11 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     this.seleccionarCelda(nicho);
     this.motivoExhumacion = '';
     this.actaExhumacion = '';
+    this.justificacionExhumacion = '';
     this.errorExhumacion = '';
     this.exhumando = false;
     this.modalExhumacionAbierto = true;
+    this.cargarNotificaciones(nicho);
   }
 
   cerrarExhumacion(): void {
@@ -879,6 +904,16 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    if (
+      this.faltanNotificacionesExhumacion &&
+      this.justificacionExhumacion.trim().length < 10 &&
+      motivo.length < 20
+    ) {
+      this.errorExhumacion =
+        'El nicho no cuenta con la 1ra y 2da notificación. Amplíe el motivo o registre una justificación (mínimo 10 caracteres).';
+      return;
+    }
+
     this.exhumando = true;
     this.errorExhumacion = '';
 
@@ -886,6 +921,8 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
       .post(`${API_URL}/catastro/nichos/${nicho.id}/exhumar`, {
         motivo,
         numero_acta: this.actaExhumacion.trim() || undefined,
+        justificacion_sin_notificaciones:
+          this.justificacionExhumacion.trim() || undefined,
       })
       .subscribe({
         next: () => {
@@ -901,6 +938,162 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
             'No se pudo registrar la exhumación. Verifique la conexión con el servidor.';
         },
       });
+  }
+
+  // ---------- Notificaciones municipales previas a la exhumación ----------
+
+  /** Rol normalizado del funcionario autenticado. */
+  private rolActual(): string {
+    const rol = (this.auth.usuario?.rol ?? '').toUpperCase();
+    return rol === 'ADMIN' ? 'ADMINISTRADOR' : rol;
+  }
+
+  /** Emitir notificaciones: Administrador y Recaudador. */
+  get puedeGestionarNotificaciones(): boolean {
+    const rol = this.rolActual();
+    return rol === 'ADMINISTRADOR' || rol === 'RECAUDADOR';
+  }
+
+  /** Notificación más reciente de ese número (1ra o 2da). */
+  notificacionDe(numero: number): NotificacionNicho | null {
+    return (
+      this.notificacionesNicho
+        .filter((notif) => notif.numero_notificacion === numero)
+        .sort((a, b) =>
+          a.fecha_emision < b.fecha_emision ? 1 : a.fecha_emision > b.fecha_emision ? -1 : 0,
+        )[0] ?? null
+    );
+  }
+
+  /** Badge del estado de notificación del nicho. */
+  estadoNotificaciones(nicho: Nicho | null): string {
+    if (!nicho || nicho.estado === 'Libre') {
+      return 'Sin notificar';
+    }
+    if (this.notificacionDe(2)) {
+      return '2da Notificación emitida';
+    }
+    if (this.notificacionDe(1)) {
+      return '1ra Notificación emitida';
+    }
+    return 'Sin notificar';
+  }
+
+  /** Clase visual del badge de notificaciones. */
+  claseNotificaciones(nicho: Nicho | null): string {
+    if (this.notificacionDe(2)) {
+      return 'notif-segunda';
+    }
+    if (this.notificacionDe(1)) {
+      return 'notif-primera';
+    }
+    return 'notif-sin';
+  }
+
+  /** El nicho no tiene ambas notificaciones emitidas. */
+  get faltanNotificacionesExhumacion(): boolean {
+    return !this.notificacionDe(1) || !this.notificacionDe(2);
+  }
+
+  /** Historial de notificaciones del nicho seleccionado. */
+  cargarNotificaciones(nicho: Nicho | null): void {
+    if (!nicho?.id) {
+      this.notificacionesNicho = [];
+      return;
+    }
+
+    this.cargandoNotificaciones = true;
+    this.errorNotificacion = '';
+
+    this.http
+      .get<NotificacionNicho[]>(`${API_URL}/notificaciones`, {
+        params: { nichoId: nicho.id },
+      })
+      .subscribe({
+        next: (datos) => {
+          this.notificacionesNicho = datos ?? [];
+          this.cargandoNotificaciones = false;
+        },
+        error: (err) => {
+          console.error('Error al cargar las notificaciones:', err);
+          this.notificacionesNicho = [];
+          this.errorNotificacion =
+            'No se pudo cargar el historial de notificaciones.';
+          this.cargandoNotificaciones = false;
+        },
+      });
+  }
+
+  /** Emite la 1ra o 2da notificación con la liquidación actualizada. */
+  emitirNotificacion(nicho: Nicho | null, numero: 1 | 2): void {
+    if (!nicho || this.emitiendoNotificacion !== null) {
+      return;
+    }
+
+    this.emitiendoNotificacion = numero;
+    this.errorNotificacion = '';
+
+    this.http
+      .post(`${API_URL}/notificaciones/emitir`, {
+        nichoId: nicho.id,
+        numeroNotificacion: numero,
+        diasPlazo: 15,
+      })
+      .subscribe({
+        next: () => {
+          this.emitiendoNotificacion = null;
+          this.cargarNotificaciones(nicho);
+        },
+        error: (err) => {
+          console.error('Error al emitir la notificación:', err);
+          this.emitiendoNotificacion = null;
+          this.errorNotificacion =
+            err?.error?.message ??
+            'No se pudo emitir la notificación. Verifique el estado del nicho.';
+        },
+      });
+  }
+
+  /** Descarga el PDF oficial de la notificación municipal. */
+  descargarNotificacionPdf(notificacion: NotificacionNicho | null): void {
+    if (!notificacion) {
+      return;
+    }
+
+    this.http
+      .get(`${API_URL}/notificaciones/${notificacion.id}/pdf`, {
+        responseType: 'blob',
+      })
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const enlace = document.createElement('a');
+          enlace.href = url;
+          enlace.download = `notificacion-${notificacion.codigo_documento}.pdf`;
+          enlace.click();
+          URL.revokeObjectURL(url);
+        },
+        error: (err) => {
+          console.error('Error al descargar la notificación:', err);
+          this.errorNotificacion =
+            'No se pudo descargar el PDF de la notificación.';
+        },
+      });
+  }
+
+  /** Fecha legible para el historial y el PDF. */
+  fechaNotificacion(valor: string | null | undefined): string {
+    if (!valor) {
+      return '—';
+    }
+
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(valor)
+      ? new Date(`${valor}T12:00:00`)
+      : new Date(valor);
+
+    return Number.isNaN(fecha.getTime())
+      ? String(valor)
+      : fecha.toLocaleDateString('es-BO');
   }
 
   /** Alterna entre Lado Norte y Lado Sud recargando la grilla de esa cara. */
@@ -1193,6 +1386,7 @@ export class CatastroComponent implements AfterViewInit, OnDestroy {
     this.comprobanteCaja = '';
     this.confirmandoPago = false;
     this.errorConfirmacion = '';
+    this.cargarNotificaciones(nicho);
   }
 
   /**

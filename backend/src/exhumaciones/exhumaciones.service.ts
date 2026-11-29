@@ -8,6 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Nicho } from '../catastro/Entities/nicho.entity';
 import { PredioNicho } from '../catastro/Entities/predio_nicho.entity';
+import { Notificacion } from '../notificaciones/entities/notificacion.entity';
 import { CrearExhumacionDto } from './dto/crear-exhumacion.dto';
 import { EjecutarExhumacionDto } from './dto/ejecutar-exhumacion.dto';
 import { Exhumacion } from './entities/exhumacion.entity';
@@ -53,6 +54,8 @@ export class ExhumacionesService {
   constructor(
     @InjectRepository(Exhumacion)
     private readonly exhumacionRepo: Repository<Exhumacion>,
+    @InjectRepository(Notificacion)
+    private readonly notificacionRepo: Repository<Notificacion>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -103,6 +106,31 @@ export class ExhumacionesService {
         where: { id: nicho.predio_id },
       });
 
+      // Constancia de las notificaciones previas. Si el nicho está en mora y
+      // no cuenta con ambas, la exhumación exige una justificación escrita
+      // (en el campo específico o en el motivo/acta).
+      const notificaciones = await manager.getRepository(Notificacion).find({
+        where: { nicho_id: nichoId },
+        order: { numero_notificacion: 'ASC' },
+      });
+      const codigos = notificaciones.map(
+        (notificacion) => notificacion.codigo_documento,
+      );
+      const justificacion = (
+        datos.justificacion_sin_notificaciones ?? ''
+      ).trim();
+
+      if (
+        (nicho.estado === 'Mora' || this.contratoVencido(nicho)) &&
+        codigos.length < 2 &&
+        justificacion.length < 10 &&
+        motivo.length < 20
+      ) {
+        throw new BadRequestException(
+          'El nicho está en mora y no cuenta con la 1ra y 2da notificación emitidas. Amplíe el motivo o registre una justificación (mínimo 10 caracteres) para continuar.',
+        );
+      }
+
       const exhumacion = manager.getRepository(Exhumacion).create({
         nicho_id: nicho.id,
         predio_id: nicho.predio_id,
@@ -120,6 +148,8 @@ export class ExhumacionesService {
         numero_acta: (datos.numero_acta ?? '').trim() || null,
         estado: 'PENDIENTE',
         fecha_ejecucion: null,
+        notificaciones_codigos: codigos.length > 0 ? codigos.join(', ') : null,
+        justificacion_notificaciones: justificacion || null,
       });
 
       const guardada = await manager.getRepository(Exhumacion).save(exhumacion);
@@ -218,6 +248,17 @@ export class ExhumacionesService {
     return this.serializar(guardada);
   }
 
+  /** Contrato temporal cuya fecha o año de vencimiento ya pasó. */
+  private contratoVencido(nicho: Nicho): boolean {
+    const anioActual = new Date().getFullYear();
+
+    if (nicho.fecha_vencimiento) {
+      return nicho.fecha_vencimiento < fechaHoy();
+    }
+
+    return !!nicho.anio_vencimiento && nicho.anio_vencimiento < anioActual;
+  }
+
   /** Forma plana para el frontend, con los nombres de los responsables. */
   private serializar(exhumacion: Exhumacion) {
     return {
@@ -236,6 +277,9 @@ export class ExhumacionesService {
       fecha_ejecucion: exhumacion.fecha_ejecucion,
       motivo: exhumacion.motivo,
       numero_acta: exhumacion.numero_acta,
+      notificaciones_codigos: exhumacion.notificaciones_codigos,
+      justificacion_notificaciones:
+        exhumacion.justificacion_notificaciones,
       estado: exhumacion.estado,
       observaciones_ejecucion: exhumacion.observaciones_ejecucion,
       responsable_solicitud: exhumacion.usuario?.nombreUsuario ?? null,

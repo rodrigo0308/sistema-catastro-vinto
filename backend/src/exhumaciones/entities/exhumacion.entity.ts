@@ -137,6 +137,18 @@ export class Exhumacion {
   })
   observaciones_ejecucion!: string | null;
 
+  /** Códigos de las notificaciones previas (1ra y 2da), como constancia. */
+  @Column({ name: 'notificaciones_codigos', type: 'text', nullable: true })
+  notificaciones_codigos!: string | null;
+
+  /** Justificación registrada si se exhuma sin las dos notificaciones. */
+  @Column({
+    name: 'justificacion_notificaciones',
+    type: 'text',
+    nullable: true,
+  })
+  justificacion_notificaciones!: string | null;
+
   @CreateDateColumn({ name: 'creado_en' })
   creado_en!: Date;
 }

@@ -1,11 +1,31 @@
-import { AfterViewInit, Component, ElementRef, ViewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { jsPDF } from 'jspdf';
+import { AuthService } from '../../auth/auth.service';
 
 type ModoConcepto = 'mantenimiento' | 'contrato' | 'libre';
+
+/** Notificación municipal emitida para el nicho cargado en caja. */
+interface NotificacionMunicipal {
+  id: string;
+  numero_notificacion: number;
+  codigo_documento: string;
+  fecha_emision: string;
+  fecha_limite_regularizacion: string;
+  monto_adeudado_bs: number;
+  monto_adeudado_ufv: number;
+  estado: 'EMITIDA' | 'REGULARIZADA' | 'VENCIDA';
+  excepcion_justificada: boolean;
+}
 
 interface ConceptoTarifario {
   etiqueta: string;
@@ -23,7 +43,7 @@ interface ConceptoTarifario {
   templateUrl: './recaudacion.component.html',
   styleUrl: './recaudacion.component.css'
 })
-export class RecaudacionComponent implements AfterViewInit {
+export class RecaudacionComponent implements AfterViewInit, OnInit {
   /** Campo de gestiones, para enfocarlo cuando se llega desde el Geovisor. */
   @ViewChild('gestionesInput') gestionesInput?: ElementRef<HTMLInputElement>;
 
@@ -110,6 +130,12 @@ export class RecaudacionComponent implements AfterViewInit {
   mensajePago = '';
   errorPago = '';
 
+  // Notificaciones municipales del nicho (1ra y 2da) y su PDF oficial
+  notificacionesNicho: NotificacionMunicipal[] = [];
+  cargandoNotificaciones = false;
+  emitiendoNotificacion: number | null = null;
+  errorNotificacion = '';
+
   // Datos congelados al momento de calcular, para el ticket y el PDF
   conceptoAplicado = '';
   gestionesAplicadas = 1;
@@ -128,9 +154,155 @@ export class RecaudacionComponent implements AfterViewInit {
 
   constructor(
     private readonly http: HttpClient,
-    private readonly route: ActivatedRoute
+    private readonly route: ActivatedRoute,
+    private readonly auth: AuthService
   ) {
     this.prellenarDesdeRegistro();
+  }
+
+  ngOnInit(): void {
+    if (this.nichoId) {
+      this.cargarNotificaciones();
+    }
+  }
+
+  // ---------- Notificaciones municipales previas a la exhumación ----------
+
+  private rolActual(): string {
+    const rol = (this.auth.usuario?.rol ?? '').toUpperCase();
+    return rol === 'ADMIN' ? 'ADMINISTRADOR' : rol;
+  }
+
+  get puedeGestionarNotificaciones(): boolean {
+    const rol = this.rolActual();
+    return rol === 'ADMINISTRADOR' || rol === 'RECAUDADOR';
+  }
+
+  notificacionDe(numero: number): NotificacionMunicipal | null {
+    return (
+      this.notificacionesNicho
+        .filter((notif) => notif.numero_notificacion === numero)
+        .sort((a, b) =>
+          a.fecha_emision < b.fecha_emision ? 1 : a.fecha_emision > b.fecha_emision ? -1 : 0,
+        )[0] ?? null
+    );
+  }
+
+  get estadoNotificaciones(): string {
+    if (this.notificacionDe(2)) {
+      return '2da Notificación emitida';
+    }
+    if (this.notificacionDe(1)) {
+      return '1ra Notificación emitida';
+    }
+    return 'Sin notificar';
+  }
+
+  get claseNotificaciones(): string {
+    if (this.notificacionDe(2)) {
+      return 'notif-segunda';
+    }
+    if (this.notificacionDe(1)) {
+      return 'notif-primera';
+    }
+    return 'notif-sin';
+  }
+
+  cargarNotificaciones(): void {
+    if (!this.nichoId) {
+      this.notificacionesNicho = [];
+      return;
+    }
+
+    this.cargandoNotificaciones = true;
+    this.errorNotificacion = '';
+
+    this.http
+      .get<NotificacionMunicipal[]>('http://localhost:3000/notificaciones', {
+        params: { nichoId: this.nichoId },
+      })
+      .subscribe({
+        next: (datos) => {
+          this.notificacionesNicho = datos ?? [];
+          this.cargandoNotificaciones = false;
+        },
+        error: (err) => {
+          console.error('Error al cargar las notificaciones:', err);
+          this.notificacionesNicho = [];
+          this.errorNotificacion =
+            'No se pudo cargar el historial de notificaciones.';
+          this.cargandoNotificaciones = false;
+        },
+      });
+  }
+
+  emitirNotificacion(numero: 1 | 2): void {
+    if (!this.nichoId || this.emitiendoNotificacion !== null) {
+      return;
+    }
+
+    this.emitiendoNotificacion = numero;
+    this.errorNotificacion = '';
+
+    this.http
+      .post('http://localhost:3000/notificaciones/emitir', {
+        nichoId: this.nichoId,
+        numeroNotificacion: numero,
+        diasPlazo: 15,
+      })
+      .subscribe({
+        next: () => {
+          this.emitiendoNotificacion = null;
+          this.cargarNotificaciones();
+        },
+        error: (err) => {
+          console.error('Error al emitir la notificación:', err);
+          this.emitiendoNotificacion = null;
+          this.errorNotificacion =
+            err?.error?.message ??
+            'No se pudo emitir la notificación. Verifique el estado del nicho.';
+        },
+      });
+  }
+
+  descargarNotificacionPdf(notificacion: NotificacionMunicipal | null): void {
+    if (!notificacion) {
+      return;
+    }
+
+    this.http
+      .get(`http://localhost:3000/notificaciones/${notificacion.id}/pdf`, {
+        responseType: 'blob',
+      })
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const enlace = document.createElement('a');
+          enlace.href = url;
+          enlace.download = `notificacion-${notificacion.codigo_documento}.pdf`;
+          enlace.click();
+          URL.revokeObjectURL(url);
+        },
+        error: (err) => {
+          console.error('Error al descargar la notificación:', err);
+          this.errorNotificacion =
+            'No se pudo descargar el PDF de la notificación.';
+        },
+      });
+  }
+
+  fechaNotificacion(valor: string | null | undefined): string {
+    if (!valor) {
+      return '—';
+    }
+
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(valor)
+      ? new Date(`${valor}T12:00:00`)
+      : new Date(valor);
+
+    return Number.isNaN(fecha.getTime())
+      ? String(valor)
+      : fecha.toLocaleDateString('es-BO');
   }
 
   /** Enfoca las gestiones cuando el cobro viene de una celda del Geovisor. */
@@ -415,6 +587,8 @@ export class RecaudacionComponent implements AfterViewInit {
           this.estadoOrigen = 'Ocupado';
           this.mensajePago =
             'Pago confirmado: el trámite figura como CANCELADO EN CAJA.';
+          // El backend marca REGULARIZADAS las notificaciones EMITIDAS.
+          this.cargarNotificaciones();
         },
         error: (err) => {
           console.error('Error al confirmar el pago en caja:', err);

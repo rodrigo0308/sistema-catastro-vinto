@@ -27,6 +27,50 @@
         <div class="error-msg" *ngIf="errorPago">{{ errorPago }}</div>
     </div>
 
+    <!-- Control de notificaciones municipales previas a la exhumación -->
+    <div class="notif-panel" *ngIf="nichoId">
+        <div class="notif-panel-cabecera">
+            <div>
+                <h4>Notificaciones previas a la exhumación</h4>
+                <p>Primera y segunda notificación municipal con liquidación en Bs. y UFV.</p>
+            </div>
+            <span class="notif-badge" [ngClass]="claseNotificaciones">{{ estadoNotificaciones }}</span>
+        </div>
+
+        <div class="notif-historial" *ngIf="notificacionesNicho.length > 0">
+            <div class="notif-item" *ngFor="let notif of notificacionesNicho">
+                <span class="notif-numero">{{ notif.numero_notificacion === 1 ? '1ra' : '2da' }}</span>
+                <span class="notif-codigo">{{ notif.codigo_documento }}</span>
+                <span class="notif-estado"
+                    [ngClass]="'notif-' + notif.estado.toLowerCase()">{{ notif.estado }}</span>
+                <small>
+                    Emitida {{ fechaNotificacion(notif.fecha_emision) }} — límite
+                    {{ fechaNotificacion(notif.fecha_limite_regularizacion) }}
+                </small>
+                <b>{{ notif.monto_adeudado_bs }} Bs. / {{ notif.monto_adeudado_ufv }} UFV</b>
+                <button type="button" class="notif-pdf"
+                    (click)="descargarNotificacionPdf(notif)">Descargar PDF</button>
+            </div>
+        </div>
+
+        <small class="notif-vacio" *ngIf="!cargandoNotificaciones && notificacionesNicho.length === 0">
+            El nicho no tiene notificaciones emitidas.
+        </small>
+
+        <div class="notif-acciones" *ngIf="puedeGestionarNotificaciones">
+            <button type="button" class="btn-notif" (click)="emitirNotificacion(1)"
+                [disabled]="emitiendoNotificacion !== null || notificacionDe(1)?.estado === 'EMITIDA'">
+                {{ emitiendoNotificacion === 1 ? 'Emitiendo...' : 'Emitir 1ra Notificación' }}
+            </button>
+            <button type="button" class="btn-notif" (click)="emitirNotificacion(2)"
+                [disabled]="emitiendoNotificacion !== null || notificacionDe(2)?.estado === 'EMITIDA'">
+                {{ emitiendoNotificacion === 2 ? 'Emitiendo...' : 'Emitir 2da Notificación' }}
+            </button>
+        </div>
+
+        <div class="error-msg" *ngIf="errorNotificacion">{{ errorNotificacion }}</div>
+    </div>
+
     <div class="grid-calculadora">
         <!-- Panel Izquierdo: Formulario de Ingreso -->
         <div class="card form-card">

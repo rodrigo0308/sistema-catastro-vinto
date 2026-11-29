@@ -49,3 +49,37 @@
 .exhumaciones-container .error-msg{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}
 .cuentas-container .btn-cerrar-alerta,
 .exhumaciones-container .btn-cerrar-alerta{border:0;background:none;color:inherit;font-size:1.1rem;cursor:pointer}
+
+/* ---------- Notificaciones municipales (Geovisor y Recaudación) ---------- */
+.notif-nicho,.notif-exhumacion,.notif-panel{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-top:10px}
+.notif-panel{margin:0 0 18px;background:#fff;padding:16px 18px}
+.notif-panel-cabecera{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.notif-panel-cabecera h4{margin:0 0 2px;color:#12306b;font-size:.95rem}
+.notif-panel-cabecera p{margin:0;color:#64748b;font-size:.78rem}
+.notif-cabecera{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.notif-cabecera strong{font-size:.8rem;color:#334155}
+.notif-badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:.72rem;font-weight:700;white-space:nowrap}
+.notif-sin{background:#fef3c7;color:#92400e}
+.notif-primera{background:#dbeafe;color:#1e40af}
+.notif-segunda{background:#fee2e2;color:#991b1b}
+.notif-historial{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.notif-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:.76rem;color:#334155}
+.notif-numero{background:#12306b;color:#fff;border-radius:6px;padding:1px 6px;font-weight:700;font-size:.7rem}
+.notif-codigo{font-family:ui-monospace,monospace;font-weight:600}
+.notif-item small{color:#64748b}
+.notif-item b{margin-left:auto;color:#12306b;font-size:.76rem}
+.notif-estado{border-radius:999px;padding:1px 7px;font-size:.66rem;font-weight:700}
+.notif-emitida{background:#dbeafe;color:#1e40af}
+.notif-regularizada{background:#dcfce7;color:#166534}
+.notif-vencida{background:#fee2e2;color:#991b1b}
+.notif-pdf{border:1px solid #cbd5e1;background:#fff;color:#12306b;border-radius:6px;padding:2px 8px;font-size:.7rem;font-weight:600;cursor:pointer}
+.notif-pdf:hover{background:#eff6ff}
+.notif-acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn-notif{border:1px solid #12306b;background:#12306b;color:#fff;border-radius:8px;padding:6px 10px;font-size:.74rem;font-weight:600;cursor:pointer}
+.btn-notif:disabled{opacity:.55;cursor:not-allowed}
+.error-notif{color:#991b1b;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:5px 8px;font-size:.74rem;margin-top:8px}
+.notif-exhumacion{margin:0 0 14px}
+.notif-lista{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:.78rem;color:#334155}
+.notif-lista li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.aviso-notif-faltante{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:8px 10px;font-size:.78rem;margin:8px 0}
+.notif-vacio{color:#64748b;font-size:.78rem}

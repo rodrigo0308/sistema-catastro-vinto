@@ -7,6 +7,7 @@ import { ParametroTributario } from './entities/parametro_tributario.entity';
 @Module({
   imports: [TypeOrmModule.forFeature([ParametroTributario])],
   controllers: [TributarioController],
-  providers: [TributarioService]
+  providers: [TributarioService],
+  exports: [TributarioService]
 })
 export class TributarioModule {}

@@ -24,4 +24,13 @@ export class CrearExhumacionDto {
     message: 'La fecha de solicitud debe tener formato YYYY-MM-DD.',
   })
   fecha_solicitud?: string;
+
+  /**
+   * Justificación obligatoria cuando el nicho en mora no cuenta con la 1ra y
+   * la 2da notificación emitidas antes de la exhumación.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  justificacion_sin_notificaciones?: string;
 }

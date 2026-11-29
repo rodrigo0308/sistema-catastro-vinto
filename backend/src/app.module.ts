@@ -7,6 +7,7 @@ import { CatastroModule } from './catastro/catastro.module';
 import { TributarioModule } from './tributario/tributario.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { ExhumacionesModule } from './exhumaciones/exhumaciones.module';
+import { NotificacionesModule } from './notificaciones/notificaciones.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { ExhumacionesModule } from './exhumaciones/exhumaciones.module';
     UsuariosModule,
     CatastroModule,
     ExhumacionesModule,
+    NotificacionesModule,
     TributarioModule,
   ],
   controllers: [AppController],
